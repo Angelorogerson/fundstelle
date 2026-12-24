@@ -9,7 +9,8 @@ Fundstelle beantwortet Fragen zu Prüfungsordnungen – mit Beleg oder gar nicht
 **Stand**
 
 - Vorhanden: Einlesen einer Ordnung als PDF in Abschnitte mit stabilen Kennungen, mit Prüfbericht.
-- Noch nicht vorhanden: Suche, Antworten, Oberfläche. Es gibt noch keinen öffentlichen Dienst und keine Messwerte.
+- Vorhanden: Volltextsuche, 110 Goldfragen (Entwurf, noch nicht von einem Menschen bestätigt) und Messung der Suche.
+- Noch nicht vorhanden: Vektorsuche, Antworten, Oberfläche. Es gibt noch keinen öffentlichen Dienst und keine Messwerte.
 
 **Geplante Arbeitsweise**
 
@@ -35,7 +36,15 @@ uv run fundstelle ingest data/corpus/rpo-2026.pdf --doc-key rpo-2026 --title "Ra
 uv run fundstelle sections rpo-2026 --path §23 --full
 ```
 
-Aufbau und Regeln: [docs/architecture.md](docs/architecture.md).
+Suchen und messen:
+
+```
+uv run fundstelle search "Wie oft darf ich eine Prüfung wiederholen?"
+uv run fundstelle gold check
+uv run fundstelle eval run
+```
+
+Aufbau und Regeln: [docs/architecture.md](docs/architecture.md). Messung und erste Ergebnisse: [docs/evaluation.md](docs/evaluation.md).
 
 Prüfungen: `uv run ruff check .`, `uv run mypy`, `uv run lint-imports`, `uv run pytest`. Die Integrationstests laufen nur mit einer eigenen leeren Datenbank in `FUNDSTELLE_TEST_DATABASE_URL`; sie wird dabei verändert. Alle Einstellungen stehen in `.env.example`.
 

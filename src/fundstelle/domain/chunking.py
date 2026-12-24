@@ -2,7 +2,6 @@
 
 import re
 from collections.abc import Iterable, Sequence
-from difflib import SequenceMatcher
 
 from fundstelle.domain.models import Block, Section
 from fundstelle.domain.references import extract_references
@@ -106,9 +105,21 @@ def _hard_split(text: str, span: Span, max_chars: int) -> Iterable[Span]:
         yield start, end
 
 
-def chunk_naively(blocks: Sequence[Block], doc_key: str) -> list[Section]:
+def plain_text(sections: Sequence[Section]) -> str:
+    """The document as running text, with every heading once."""
+    lines: list[str] = []
+    last = ""
+    for section in sections:
+        heading = section.heading_path.split(" > ")[1]
+        if heading != last:
+            lines.append(heading)
+            last = heading
+        lines.append(section.text)
+    return "\n".join(lines)
+
+
+def chunk_naively(text: str, doc_key: str) -> list[Section]:
     """Fixed windows without structure, only for comparison in the evaluation."""
-    text = "\n".join(f"{block.heading}\n{block.text}" for block in blocks)
     sections: list[Section] = []
     start = 0
     while start < len(text):
@@ -136,7 +147,7 @@ def chunk_naively(blocks: Sequence[Block], doc_key: str) -> list[Section]:
 
 def naive_chunk_matches(chunk: str, expected: str) -> bool:
     """A naive chunk counts as a hit if it holds at least half of the expected text."""
-    if not expected:
-        return False
-    match = SequenceMatcher(None, chunk, expected, autojunk=False).find_longest_match()
-    return match.size * 2 >= len(expected)
+    size = (len(expected) + 1) // 2
+    return size > 0 and any(
+        expected[start : start + size] in chunk for start in range(len(expected) - size + 1)
+    )

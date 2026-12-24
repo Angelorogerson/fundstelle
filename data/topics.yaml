@@ -1,0 +1,14 @@
+version: 1
+topics:
+  - {key: failed_exam, title: "Prüfung nicht bestanden"}
+  - {key: illness, title: "Krank vor oder am Prüfungstag"}
+  - {key: registration, title: "An- und Abmeldung"}
+  - {key: final_attempt, title: "Letzter Versuch, endgültiges Nichtbestehen"}
+  - {key: recognition, title: "Anerkennung und Anrechnung"}
+  - {key: disadvantage, title: "Nachteilsausgleich und Schutzfristen"}
+  - {key: thesis, title: "Abschlussarbeit"}
+  - {key: internship, title: "Praktische Studienphase"}
+  - {key: grading, title: "Noten"}
+  - {key: cheating, title: "Täuschung, Plagiat, KI"}
+  - {key: appeal, title: "Bewertung anfechten"}
+  - {key: study_progress, title: "Studienverlauf"}

@@ -1,7 +1,5 @@
 """Command line interface for the operator."""
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated
@@ -9,13 +7,13 @@ from typing import Annotated
 import typer
 from alembic import command
 from alembic.config import Config
-from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from fundstelle import __version__
-from fundstelle.bootstrap import build_ingest_service, build_repository
-from fundstelle.config import ConfigurationError, load_settings
-from fundstelle.domain.errors import FundstelleError
+from fundstelle.bootstrap import build_ingest_service, build_repository, build_search_service
+from fundstelle.config import load_settings
+from fundstelle.console import expected_errors
 from fundstelle.domain.ingest_report import format_report
+from fundstelle.eval.commands import evaluation, gold
 from fundstelle.ports.repositories import SaveResult
 from fundstelle.services.ingest import IngestRequest
 
@@ -24,29 +22,14 @@ db = typer.Typer(help="Datenbank verwalten.", no_args_is_help=True)
 documents = typer.Typer(help="Dokumente auflisten und aktivieren.")
 app.add_typer(db, name="db")
 app.add_typer(documents, name="documents")
+app.add_typer(gold, name="gold")
+app.add_typer(evaluation, name="eval")
 
 _RESULTS = {
     SaveResult.CREATED: "OK, gespeichert",
     SaveResult.UPDATED: "OK, aktualisiert",
     SaveResult.UNCHANGED: "OK, unverändert",
 }
-
-
-@contextmanager
-def _expected_errors() -> Iterator[None]:
-    """Turn expected errors into a German message and exit code 1."""
-    try:
-        yield
-    except (FundstelleError, ConfigurationError) as error:
-        message = str(error)
-    except OperationalError:
-        message = "Datenbank nicht erreichbar. Läuft sie, und stimmt FUNDSTELLE_DATABASE_URL?"
-    except ProgrammingError:
-        message = "Datenbankschema passt nicht. Bitte 'fundstelle db upgrade' ausführen"
-    else:
-        return
-    typer.echo(f"Fehler: {message}", err=True)
-    raise typer.Exit(1)
 
 
 def _show_version(value: bool) -> None:
@@ -67,7 +50,7 @@ def main(
 @db.command()
 def upgrade() -> None:
     """Migrationen ausführen (im Hauptordner des Projekts)."""
-    with _expected_errors():
+    with expected_errors():
         load_settings()
         command.upgrade(Config("alembic.ini"), "head")
 
@@ -102,7 +85,7 @@ def ingest(
         activate=not no_activate,
         dry_run=dry_run,
     )
-    with _expected_errors():
+    with expected_errors():
         outcome = build_ingest_service(load_settings()).ingest(request)
     if outcome.saved is not None:
         result = _RESULTS[outcome.saved]
@@ -122,7 +105,7 @@ def sections(
     full: Annotated[bool, typer.Option("--full", help="Ganzen Text zeigen.")] = False,
 ) -> None:
     """Abschnitte eines Dokuments ansehen."""
-    with _expected_errors():
+    with expected_errors():
         found = build_repository(load_settings()).sections_of(doc_key)
     for section in found:
         if (
@@ -135,6 +118,22 @@ def sections(
         typer.echo(f"{section.section_id} | {section.label} | {section.char_count} | {text}")
 
 
+@app.command()
+def search(
+    question: str, limit: Annotated[int, typer.Option(min=1, help="Anzahl Treffer.")] = 10
+) -> None:
+    """Passende Abschnitte zu einer Frage suchen."""
+    with expected_errors():
+        settings = load_settings()
+        hits = build_search_service(settings).search(question)[:limit]
+        found = build_repository(settings).get_sections([hit.section_id for hit in hits])
+    if not hits:
+        typer.echo("Keine Treffer")
+    for hit, section in zip(hits, found, strict=True):
+        origin = "genannt" if hit.direct else f"{hit.score:.3f}"
+        typer.echo(f"{hit.rank:2} | {origin} | {section.section_id} | {section.heading_path}")
+
+
 @documents.callback(invoke_without_command=True)
 def list_documents(
     context: typer.Context,
@@ -143,7 +142,7 @@ def list_documents(
     """Dokumente auflisten."""
     if context.invoked_subcommand is not None:
         return
-    with _expected_errors():
+    with expected_errors():
         found = build_repository(load_settings()).list_documents(include_inactive=show_all)
     for document in found:
         state = "aktiv" if document.is_active else "inaktiv"
@@ -157,6 +156,6 @@ def list_documents(
 @documents.command()
 def activate(doc_key: str) -> None:
     """Fassung aktivieren; die bisherige Fassung derselben Art wird inaktiv."""
-    with _expected_errors():
+    with expected_errors():
         build_repository(load_settings()).activate(doc_key)
     typer.echo(f"{doc_key} ist aktiv")

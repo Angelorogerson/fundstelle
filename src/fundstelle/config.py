@@ -32,6 +32,11 @@ class EmbeddingBackend(StrEnum):
     FAKE = "fake"
 
 
+class LexicalMatch(StrEnum):
+    ALL = "all"
+    ANY = "any"
+
+
 class LlmMode(StrEnum):
     OLLAMA = "ollama"
     FAKE = "fake"
@@ -55,6 +60,7 @@ class Settings(BaseSettings):
     embedding_passage_prefix: str = "passage: "
 
     chunk_max_chars: int = Field(default=1200, gt=0)
+    lexical_match: LexicalMatch = LexicalMatch.ANY
     k_lexical: int = Field(default=20, gt=0)
     k_vector: int = Field(default=20, gt=0)
     rrf_k: int = Field(default=60, gt=0)

@@ -82,6 +82,15 @@ class Section:
 
 
 @dataclass(frozen=True)
+class SearchHit:
+    section_id: str
+    rank: int
+    score: float
+    direct: bool = False
+    """True if the question named this section, so its place does not follow from the score."""
+
+
+@dataclass(frozen=True)
 class DocumentInfo:
     doc_key: str
     doc_type: str
