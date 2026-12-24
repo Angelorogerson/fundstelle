@@ -25,7 +25,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import REGCONFIG, TSQUERY, TSVECTOR
 
 from fundstelle.adapters.db.models import DocumentRow, SectionRow
-from fundstelle.domain.models import SearchHit, Section
+from fundstelle.domain.models import RankedHit, Section
 
 _GERMAN = cast(literal("german"), REGCONFIG)
 _DIVIDE_BY_ITSELF_PLUS_ONE = 32
@@ -38,22 +38,22 @@ class SqlLexicalSearch:
         self._engine = engine
         self._match_any = match_any
 
-    def search(self, query: str, k: int) -> list[SearchHit]:
+    def search(self, query: str, k: int) -> list[RankedHit]:
         words = _to_tsquery(query, self._match_any)
         score = func.ts_rank_cd(SectionRow.tsv, words, _DIVIDE_BY_ITSELF_PLUS_ONE)
         statement = (
-            select(SectionRow.section_id, score)
+            select(SectionRow.section_id, SectionRow.position, score)
             .join(DocumentRow, DocumentRow.id == SectionRow.document_id)
             .where(DocumentRow.is_active, SectionRow.tsv.bool_op("@@")(words))
             .order_by(score.desc(), DocumentRow.doc_key, SectionRow.position)
             .limit(k)
         )
         with self._engine.connect() as connection:
-            return _hits(connection, statement)
+            return ranked_hits(connection, statement)
 
-    def sections_for_reference(self, path: str) -> list[str]:
+    def sections_for_reference(self, path: str) -> list[RankedHit]:
         statement = (
-            select(SectionRow.section_id)
+            select(SectionRow.section_id, SectionRow.position, literal(0.0))
             .join(DocumentRow, DocumentRow.id == SectionRow.document_id)
             .where(
                 DocumentRow.is_active,
@@ -66,7 +66,7 @@ class SqlLexicalSearch:
             .order_by(DocumentRow.doc_key, SectionRow.position)
         )
         with self._engine.connect() as connection:
-            return list(connection.scalars(statement))
+            return ranked_hits(connection, statement)
 
 
 class _TemporarySearch:
@@ -75,19 +75,19 @@ class _TemporarySearch:
         self._table = table
         self._match_any = match_any
 
-    def search(self, query: str, k: int) -> list[SearchHit]:
+    def search(self, query: str, k: int) -> list[RankedHit]:
         words = _to_tsquery(query, self._match_any)
         columns = self._table.c
         score = func.ts_rank_cd(columns.tsv, words, _DIVIDE_BY_ITSELF_PLUS_ONE)
         statement = (
-            select(columns.section_id, score)
+            select(columns.section_id, columns.position, score)
             .where(columns.tsv.bool_op("@@")(words))
             .order_by(score.desc(), columns.position)
             .limit(k)
         )
-        return _hits(self._connection, statement)
+        return ranked_hits(self._connection, statement)
 
-    def sections_for_reference(self, path: str) -> list[str]:
+    def sections_for_reference(self, path: str) -> list[RankedHit]:
         return []
 
 
@@ -125,8 +125,9 @@ def _to_tsquery(question: str, match_any: bool) -> ColumnElement[Any]:
     return cast(func.replace(every_word, " & ", " | "), TSQUERY)
 
 
-def _hits(connection: Connection, statement: Select[str, Any]) -> list[SearchHit]:
+def ranked_hits(connection: Connection, statement: Select[str, int, Any]) -> list[RankedHit]:
+    """Number the rows (section id, position, score) in the order of the statement."""
     return [
-        SearchHit(section_id, rank, float(score))
-        for rank, (section_id, score) in enumerate(connection.execute(statement), 1)
+        RankedHit(section_id, position, rank, float(score))
+        for rank, (section_id, position, score) in enumerate(connection.execute(statement), 1)
     ]

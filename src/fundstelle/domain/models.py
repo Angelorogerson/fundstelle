@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from datetime import date
+from enum import StrEnum
 
 from fundstelle.domain.errors import InvalidDocumentError
 
@@ -81,13 +82,35 @@ class Section:
         return len(self.text)
 
 
+class Retriever(StrEnum):
+    HYBRID = "hybrid"
+    LEXICAL = "lexical"
+    VECTOR = "vector"
+
+
+@dataclass(frozen=True)
+class RankedHit:
+    """A hit of one search: full text or vectors."""
+
+    section_id: str
+    position: int
+    rank: int
+    score: float
+
+
 @dataclass(frozen=True)
 class SearchHit:
+    """A hit after fusion, with its place in the single searches."""
+
     section_id: str
     rank: int
     score: float
+    lexical_rank: int | None = None
+    lexical_score: float | None = None
+    vector_rank: int | None = None
+    cosine: float | None = None
     direct: bool = False
-    """True if the question named this section, so its place does not follow from the score."""
+    """True if the question named this section; such hits come first."""
 
 
 @dataclass(frozen=True)

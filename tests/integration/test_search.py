@@ -28,6 +28,10 @@ def ids(search: SqlLexicalSearch, query: str) -> list[str]:
     return [hit.section_id for hit in search.search(query, 20)]
 
 
+def named(search: SqlLexicalSearch, path: str) -> list[str]:
+    return [hit.section_id for hit in search.sections_for_reference(path)]
+
+
 def test_other_word_forms_are_found(lexical: Search) -> None:  # T-I-04
     [first, *_] = lexical().search("Studiengang", 20)
     assert first.rank == 1
@@ -62,12 +66,12 @@ def test_input_is_never_part_of_the_statement(
 
 def test_references(lexical: Search) -> None:
     search = lexical()
-    assert search.sections_for_reference("§3") == [
+    assert named(search, "§3") == [
         "spo-2024:§3.1",
         "spo-2024:§3.2~1",
         "spo-2024:§3.2~2",
     ]
-    assert search.sections_for_reference("§3.2") == ["spo-2024:§3.2~1", "spo-2024:§3.2~2"]
+    assert named(search, "§3.2") == ["spo-2024:§3.2~1", "spo-2024:§3.2~2"]
     assert search.sections_for_reference("§99") == []
 
 
@@ -87,14 +91,20 @@ def test_comparison_does_not_touch_stored_sections(engine: Engine, lexical: Sear
 
 def test_commands(engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(ROOT)
+    monkeypatch.setenv("FUNDSTELLE_EMBEDDING_BACKEND", "fake")
     runner = CliRunner()
     options = ["--doc-key", "rpo-2026", "--title", "RPO", "--short-title", "RPO"]
     options += ["--version-label", "V", "--valid-from", "2026-10-01"]
     assert runner.invoke(app, ["ingest", "data/corpus/rpo-2026.pdf", *options]).exit_code == 0
     checked = runner.invoke(app, ["gold", "check"])
     assert checked.exit_code == 0, checked.output
+    unindexed = runner.invoke(app, ["search", "Was steht in § 15?"])
+    assert unindexed.exit_code == 1
+    assert "fundstelle index" in unindexed.output
+    assert runner.invoke(app, ["index"]).output.startswith("138 Abschnitte")
+    assert runner.invoke(app, ["index"]).output.startswith("0 Abschnitte")
     found = runner.invoke(app, ["search", "Was steht in § 15?", "--limit", "3"]).output
-    assert [line.split(" | ")[2] for line in found.splitlines()] == [
+    assert sorted(line.split(" | ")[1] for line in found.splitlines()) == [
         "rpo-2026:§15.1",
         "rpo-2026:§15.2",
         "rpo-2026:§15.3",
@@ -104,4 +114,6 @@ def test_commands(engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatc
         result = runner.invoke(app, ["eval", "run", "--chunker", chunker, "--out", str(out)])
         assert result.exit_code == 0, result.output
         [path] = out.iterdir()
-        assert len(load_run(path).items) == 66
+        run = load_run(path)
+        assert len(run.items) == 66
+        assert (run.retriever, run.embedding_model) == ("hybrid", "fake")

@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from pathlib import Path
+from time import perf_counter
 from typing import Annotated
 
 import typer
@@ -9,11 +10,17 @@ from alembic import command
 from alembic.config import Config
 
 from fundstelle import __version__
-from fundstelle.bootstrap import build_ingest_service, build_repository, build_search_service
+from fundstelle.bootstrap import (
+    build_index_service,
+    build_ingest_service,
+    build_repository,
+    build_search_service,
+)
 from fundstelle.config import load_settings
 from fundstelle.console import expected_errors
 from fundstelle.domain.ingest_report import format_report
-from fundstelle.eval.commands import evaluation, gold
+from fundstelle.domain.models import Retriever
+from fundstelle.eval.commands import evaluation, gold, require_index
 from fundstelle.ports.repositories import SaveResult
 from fundstelle.services.ingest import IngestRequest
 
@@ -119,19 +126,38 @@ def sections(
 
 
 @app.command()
+def index(
+    rebuild: Annotated[
+        bool, typer.Option("--rebuild", help="Alle Vektoren des Modells neu berechnen.")
+    ] = False,
+) -> None:
+    """Fehlende Vektoren für die Vektorsuche berechnen."""
+    with expected_errors():
+        settings = load_settings()
+        started = perf_counter()
+        count = build_index_service(settings).index(rebuild=rebuild)
+    typer.echo(f"{count} Abschnitte berechnet in {perf_counter() - started:.1f} s")
+
+
+@app.command()
 def search(
-    question: str, limit: Annotated[int, typer.Option(min=1, help="Anzahl Treffer.")] = 10
+    question: str,
+    retriever: Annotated[Retriever, typer.Option(help="Suchverfahren.")] = Retriever.HYBRID,
+    limit: Annotated[int, typer.Option(min=1, help="Anzahl Treffer.")] = 10,
 ) -> None:
     """Passende Abschnitte zu einer Frage suchen."""
     with expected_errors():
         settings = load_settings()
-        hits = build_search_service(settings).search(question)[:limit]
+        if retriever is not Retriever.LEXICAL:
+            require_index(settings)
+        hits = build_search_service(settings).search(question, retriever)[:limit]
         found = build_repository(settings).get_sections([hit.section_id for hit in hits])
     if not hits:
         typer.echo("Keine Treffer")
     for hit, section in zip(hits, found, strict=True):
-        origin = "genannt" if hit.direct else f"{hit.score:.3f}"
-        typer.echo(f"{hit.rank:2} | {origin} | {section.section_id} | {section.heading_path}")
+        ranks = f"Text {hit.lexical_rank or '-'} | Vektor {hit.vector_rank or '-'}"
+        named = " | genannt" if hit.direct else ""
+        typer.echo(f"{hit.rank:2} | {section.section_id} | {section.heading_path} | {ranks}{named}")
 
 
 @documents.callback(invoke_without_command=True)

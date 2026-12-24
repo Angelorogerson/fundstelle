@@ -14,7 +14,8 @@ def build_report(run: Run) -> str:
     lines = [
         f"**Suchmessung {run.created_at:%d.%m.%Y}, Teil {run.split}**",
         "",
-        f"- Verfahren: {run.retriever}, Zerlegung: {run.chunker}",
+        f"- Verfahren: {run.retriever}, Zerlegung: {run.chunker},"
+        f" Modell: {run.embedding_model or 'keines'}",
         f"- Goldstand: {run.gold_version}, Commit: `{run.git_commit[:7]}`",
         "- Einstellungen: " + ", ".join(f"{key}={value}" for key, value in run.config.items()),
         f"- Suchzeit: p50 {_number(run.summary['search_p50_ms'], 1)} ms,"

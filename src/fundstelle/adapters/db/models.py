@@ -3,6 +3,7 @@
 import uuid
 from datetime import date, datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import Computed, DateTime, ForeignKey, Index, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -61,4 +62,18 @@ class SectionRow(Base):
     char_count: Mapped[int]
     tsv: Mapped[str] = mapped_column(
         TSVECTOR, Computed("to_tsvector('german', search_text)", persisted=True), deferred=True
+    )
+
+
+class EmbeddingRow(Base):
+    __tablename__ = "section_embeddings"
+
+    section_id: Mapped[str] = mapped_column(
+        BINARY_TEXT, ForeignKey("sections.section_id", ondelete="CASCADE"), primary_key=True
+    )
+    model_name: Mapped[str] = mapped_column(Text, primary_key=True)
+    dimension: Mapped[int]
+    embedding: Mapped[list[float]] = mapped_column(Vector())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
     )
