@@ -10,6 +10,7 @@ dependencies = [
     "alembic>=1.14",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.6",
+    "pypdf>=7.4.2",
     "sqlalchemy>=2.0",
     "typer>=0.15",
 ]
@@ -19,6 +20,7 @@ fundstelle = "fundstelle.cli:app"
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.178.0",
     "import-linter>=2.1",
     "mypy>=1.13",
     "pre-commit>=4.0",

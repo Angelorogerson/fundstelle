@@ -1,0 +1,58 @@
+"""Tables as SQLAlchemy models. Migrations are written by hand and compared in a test."""
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import DateTime, ForeignKey, Index, Text, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+BINARY_TEXT = Text(collation="C")
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class DocumentRow(Base):
+    __tablename__ = "documents"
+    __table_args__ = (
+        Index(
+            "uq_documents_active_type", "doc_type", unique=True, postgresql_where=text("is_active")
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    doc_key: Mapped[str] = mapped_column(Text, unique=True)
+    doc_type: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    short_title: Mapped[str] = mapped_column(Text)
+    version_label: Mapped[str] = mapped_column(Text)
+    valid_from: Mapped[date]
+    source_url: Mapped[str | None] = mapped_column(Text)
+    source_sha256: Mapped[str] = mapped_column(Text)
+    applies_to: Mapped[str | None] = mapped_column(Text)
+    transition_section_id: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool]
+    section_count: Mapped[int]
+    ingested_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+
+
+class SectionRow(Base):
+    __tablename__ = "sections"
+    __table_args__ = (UniqueConstraint("document_id", "position"),)
+
+    section_id: Mapped[str] = mapped_column(BINARY_TEXT, primary_key=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    path: Mapped[str] = mapped_column(BINARY_TEXT)
+    label: Mapped[str] = mapped_column(Text)
+    heading_path: Mapped[str] = mapped_column(Text)
+    position: Mapped[int]
+    page_from: Mapped[int]
+    page_to: Mapped[int]
+    text: Mapped[str] = mapped_column(Text)
+    search_text: Mapped[str] = mapped_column(Text)
+    refs: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    char_count: Mapped[int]

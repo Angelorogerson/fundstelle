@@ -8,8 +8,8 @@ Fundstelle beantwortet Fragen zu Prüfungsordnungen – mit Beleg oder gar nicht
 
 **Stand**
 
-- Vorhanden: Projektgerüst, Konfiguration mit Startprüfung, erste Migration, CI.
-- Noch nicht vorhanden: Einlesen, Suche, Antworten, Oberfläche. Es gibt noch keinen öffentlichen Dienst und keine Messwerte.
+- Vorhanden: Einlesen einer Ordnung als PDF in Abschnitte mit stabilen Kennungen, mit Prüfbericht.
+- Noch nicht vorhanden: Suche, Antworten, Oberfläche. Es gibt noch keinen öffentlichen Dienst und keine Messwerte.
 
 **Geplante Arbeitsweise**
 
@@ -27,6 +27,15 @@ uv sync
 docker compose up -d db
 uv run fundstelle db upgrade
 ```
+
+Die mitgelieferte Ordnung einlesen und ansehen:
+
+```
+uv run fundstelle ingest data/corpus/rpo-2026.pdf --doc-key rpo-2026 --title "Rahmenprüfungsordnung der htw saar" --short-title RPO --version-label "Fassung vom 14.07.2026" --valid-from 2026-10-01 --applies-to "alle Bachelor- und Master-Studiengänge der htw saar"
+uv run fundstelle sections rpo-2026 --path §23 --full
+```
+
+Aufbau und Regeln: [docs/architecture.md](docs/architecture.md).
 
 Prüfungen: `uv run ruff check .`, `uv run mypy`, `uv run lint-imports`, `uv run pytest`. Die Integrationstests laufen nur mit einer eigenen leeren Datenbank in `FUNDSTELLE_TEST_DATABASE_URL`; sie wird dabei verändert. Alle Einstellungen stehen in `.env.example`.
 

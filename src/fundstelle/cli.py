@@ -1,17 +1,52 @@
 """Command line interface for the operator."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
 from typing import Annotated
 
 import typer
 from alembic import command
 from alembic.config import Config
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from fundstelle import __version__
+from fundstelle.bootstrap import build_ingest_service, build_repository
 from fundstelle.config import ConfigurationError, load_settings
+from fundstelle.domain.errors import FundstelleError
+from fundstelle.domain.ingest_report import format_report
+from fundstelle.ports.repositories import SaveResult
+from fundstelle.services.ingest import IngestRequest
 
 app = typer.Typer(help="Fundstelle: Antworten mit Beleg oder gar nicht.", no_args_is_help=True)
 db = typer.Typer(help="Datenbank verwalten.", no_args_is_help=True)
+documents = typer.Typer(help="Dokumente auflisten und aktivieren.")
 app.add_typer(db, name="db")
+app.add_typer(documents, name="documents")
+
+_RESULTS = {
+    SaveResult.CREATED: "OK, gespeichert",
+    SaveResult.UPDATED: "OK, aktualisiert",
+    SaveResult.UNCHANGED: "OK, unverändert",
+}
+
+
+@contextmanager
+def _expected_errors() -> Iterator[None]:
+    """Turn expected errors into a German message and exit code 1."""
+    try:
+        yield
+    except (FundstelleError, ConfigurationError) as error:
+        message = str(error)
+    except OperationalError:
+        message = "Datenbank nicht erreichbar. Läuft sie, und stimmt FUNDSTELLE_DATABASE_URL?"
+    except ProgrammingError:
+        message = "Datenbankschema passt nicht. Bitte 'fundstelle db upgrade' ausführen"
+    else:
+        return
+    typer.echo(f"Fehler: {message}", err=True)
+    raise typer.Exit(1)
 
 
 def _show_version(value: bool) -> None:
@@ -32,9 +67,96 @@ def main(
 @db.command()
 def upgrade() -> None:
     """Migrationen ausführen (im Hauptordner des Projekts)."""
-    try:
+    with _expected_errors():
         load_settings()
-    except ConfigurationError as error:
-        typer.echo(str(error), err=True)
-        raise typer.Exit(1) from None
-    command.upgrade(Config("alembic.ini"), "head")
+        command.upgrade(Config("alembic.ini"), "head")
+
+
+@app.command()
+def ingest(
+    pdf: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="PDF der Ordnung.")],
+    doc_key: Annotated[str, typer.Option(help="Kennung mit Jahr, z. B. rpo-2026.")],
+    title: Annotated[str, typer.Option(help="Voller Titel laut Dokument.")],
+    short_title: Annotated[str, typer.Option(help="Kurztitel für Fundstellen.")],
+    version_label: Annotated[str, typer.Option(help='z. B. "Fassung vom 14.07.2026".')],
+    valid_from: Annotated[datetime, typer.Option(formats=["%Y-%m-%d"], help="Gültig ab.")],
+    source_url: Annotated[str | None, typer.Option(help="Quelle im Netz.")] = None,
+    applies_to: Annotated[str | None, typer.Option(help="Für wen die Ordnung gilt.")] = None,
+    transition_path: Annotated[
+        str | None, typer.Option(help="Pfad der Übergangsbestimmung, z. B. §33.")
+    ] = None,
+    no_activate: Annotated[bool, typer.Option("--no-activate", help="Nicht aktivieren.")] = False,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Nur prüfen.")] = False,
+) -> None:
+    """Dokument einlesen, prüfen und speichern."""
+    request = IngestRequest(
+        path=pdf,
+        doc_key=doc_key,
+        title=title,
+        short_title=short_title,
+        version_label=version_label,
+        valid_from=valid_from.date(),
+        source_url=source_url,
+        applies_to=applies_to,
+        transition_path=transition_path,
+        activate=not no_activate,
+        dry_run=dry_run,
+    )
+    with _expected_errors():
+        outcome = build_ingest_service(load_settings()).ingest(request)
+    if outcome.saved is not None:
+        result = _RESULTS[outcome.saved]
+    elif outcome.report.ok:
+        result = "OK, nicht gespeichert (--dry-run)"
+    else:
+        result = "FEHLER, nichts gespeichert"
+    typer.echo(format_report(outcome.info, outcome.report, result))
+    if not outcome.report.ok:
+        raise typer.Exit(1)
+
+
+@app.command()
+def sections(
+    doc_key: str,
+    path: Annotated[str | None, typer.Option(help="Nur dieser Paragraf, z. B. §15.")] = None,
+    full: Annotated[bool, typer.Option("--full", help="Ganzen Text zeigen.")] = False,
+) -> None:
+    """Abschnitte eines Dokuments ansehen."""
+    with _expected_errors():
+        found = build_repository(load_settings()).sections_of(doc_key)
+    for section in found:
+        if (
+            path is not None
+            and section.path != path
+            and not section.path.startswith((f"{path}.", f"{path}~"))
+        ):
+            continue
+        text = section.text if full else section.text.replace("\n", " ")[:60]
+        typer.echo(f"{section.section_id} | {section.label} | {section.char_count} | {text}")
+
+
+@documents.callback(invoke_without_command=True)
+def list_documents(
+    context: typer.Context,
+    show_all: Annotated[bool, typer.Option("--all", help="Auch inaktive Fassungen.")] = False,
+) -> None:
+    """Dokumente auflisten."""
+    if context.invoked_subcommand is not None:
+        return
+    with _expected_errors():
+        found = build_repository(load_settings()).list_documents(include_inactive=show_all)
+    for document in found:
+        state = "aktiv" if document.is_active else "inaktiv"
+        info = document.info
+        typer.echo(
+            f"{info.doc_key} | {info.short_title} | {info.version_label}"
+            f" | {document.section_count} Abschnitte | {state}"
+        )
+
+
+@documents.command()
+def activate(doc_key: str) -> None:
+    """Fassung aktivieren; die bisherige Fassung derselben Art wird inaktiv."""
+    with _expected_errors():
+        build_repository(load_settings()).activate(doc_key)
+    typer.echo(f"{doc_key} ist aktiv")
