@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     k_lexical: int = Field(default=20, gt=0)
     k_vector: int = Field(default=20, gt=0)
     rrf_k: int = Field(default=60, gt=0)
-    rrf_weight_lexical: float = Field(default=1.0, ge=0)
+    rrf_weight_lexical: float = Field(default=0.5, ge=0)
     rrf_weight_vector: float = Field(default=1.0, ge=0)
     context_n: int = Field(default=6, gt=0)
     context_max_chars: int = Field(default=6000, gt=0)

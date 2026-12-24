@@ -1,0 +1,35 @@
+# Measures the embedding model with the limits of the free hosting (OP-3).
+name: embedding-probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["probe/**"]
+
+permissions:
+  contents: read
+
+env:
+  FUNDSTELLE_ENV: ci
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Each part alone, then all, without limits
+        run: |
+          .venv/bin/python tools/embedding_probe.py _tokenizer
+          .venv/bin/python tools/embedding_probe.py _session
+          .venv/bin/python tools/embedding_probe.py
+      - name: With 512 MB and 0.1 CPU
+        run: >
+          sudo systemd-run --scope --quiet -p MemoryMax=512M -p MemorySwapMax=0 -p CPUQuota=10%
+          --uid="$(id -u)" --setenv=HOME="$HOME" --setenv=HF_HUB_OFFLINE=1
+          .venv/bin/python tools/embedding_probe.py
