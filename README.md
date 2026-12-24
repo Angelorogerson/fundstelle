@@ -10,12 +10,12 @@ Fundstelle beantwortet Fragen zu Prüfungsordnungen – mit Beleg oder gar nicht
 
 - Vorhanden: Einlesen einer Ordnung als PDF in Abschnitte mit stabilen Kennungen, mit Prüfbericht.
 - Vorhanden: Volltextsuche, 110 Goldfragen (Entwurf, noch nicht von einem Menschen bestätigt) und Messung der Suche.
-- Noch nicht vorhanden: Vektorsuche, Antworten, Oberfläche. Es gibt noch keinen öffentlichen Dienst und keine Messwerte.
+- Vorhanden: hybride Suche aus Volltext und Vektoren. Recall@5 beträgt 0,84 auf dem Entwicklungsteil (vorläufig).
+- Noch nicht vorhanden: Antworten, Oberfläche. Es gibt noch keinen öffentlichen Dienst.
 
 **Geplante Arbeitsweise**
 
 - Die Ordnung wird nach Paragraf und Absatz gegliedert.
-- Volltextsuche und Vektorsuche werden kombiniert.
 - Jede Aussage braucht einen gültigen Beleg; ohne Beleg wird sie nicht angezeigt.
 - Reichen die gefundenen Stellen nicht, enthält sich das System.
 
@@ -36,9 +36,10 @@ uv run fundstelle ingest data/corpus/rpo-2026.pdf --doc-key rpo-2026 --title "Ra
 uv run fundstelle sections rpo-2026 --path §23 --full
 ```
 
-Suchen und messen:
+Suchen und messen (`index` lädt beim ersten Mal ein Modell von etwa 125 MB):
 
 ```
+uv run fundstelle index
 uv run fundstelle search "Wie oft darf ich eine Prüfung wiederholen?"
 uv run fundstelle gold check
 uv run fundstelle eval run
