@@ -1,0 +1,2 @@
+# False positive: empty key in .env.example, the scanner read the following line as its value.
+7017406aed9dbb5a3d242ddd5c0599afa718b9ff:.env.example:generic-api-key:39
