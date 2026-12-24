@@ -82,7 +82,7 @@ def test_comparison_does_not_touch_stored_sections(engine: Engine, lexical: Sear
     chunks = chunk_naively(plain_text(rpo_sections()), "rpo-2026")
     with temporary_search(engine, chunks, match_any=True) as naive:
         assert naive.search("Nachteilsausgleich", 5)[0].section_id.startswith("rpo-2026:naive~")
-    assert ids(lexical(), "Nachteilsausgleich") == ["spo-2024:§3.2~2"]
+    assert ids(lexical(), "Härtefall") == ["spo-2024:§3.2~2"]
 
 
 def test_commands(engine: Engine, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
