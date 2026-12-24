@@ -12,12 +12,22 @@ from typing import Any
 
 import numpy as np
 import onnxruntime
+import sentencepiece
 from huggingface_hub import hf_hub_download
-from tokenizers import CompiledTokenizer, Tokenizer, Truncation
 
 from fundstelle.domain.errors import FundstelleError
 
 _MAX_TOKENS = 512
+
+# All models share the vocabulary of XLM-RoBERTa. The original file needs far less memory
+# than tokenizer.json (about 350 MB), but its numbers are shifted by one.
+_VOCABULARY = (
+    "intfloat/multilingual-e5-small",
+    "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "sentencepiece.bpe.model",
+    "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+)
+_START, _END, _UNKNOWN = 0, 2, 3
 
 
 class EmbeddingModelError(FundstelleError):
@@ -34,7 +44,6 @@ class OnnxModel:
     repository: str
     revision: str
     model_sha256: str
-    vocabulary_sha256: str
     pooling: Pooling
     query_prefix: str = ""
     passage_prefix: str = ""
@@ -45,7 +54,6 @@ MODELS = {
         repository="Xenova/multilingual-e5-small",
         revision="761b726dd34fb83930e26aab4e9ac3899aa1fa78",
         model_sha256="f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193",
-        vocabulary_sha256="0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
         pooling=Pooling.MEAN,
         query_prefix="query: ",
         passage_prefix="passage: ",
@@ -54,7 +62,6 @@ MODELS = {
         repository="Xenova/multilingual-e5-base",
         revision="1ec9243030a27d1a115d5c340572074c125b58b2",
         model_sha256="df7a9a29309e3ad491e1783adf8baee710262cc06079c7cbab63c630277fac94",
-        vocabulary_sha256="62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626",
         pooling=Pooling.MEAN,
         query_prefix="query: ",
         passage_prefix="passage: ",
@@ -63,7 +70,6 @@ MODELS = {
         repository="Xenova/bge-m3",
         revision="4de13258303883538bd53b696b452bf8099f0858",
         model_sha256="0826f8c1ab9edf1801db86c61919d4d108e8bfc0b809ec823ad366882ff0b77d",
-        vocabulary_sha256="6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790",
         pooling=Pooling.FIRST_TOKEN,
     ),
 }
@@ -81,18 +87,20 @@ class OnnxEmbedder:
         self._model = MODELS[model_name]
 
     @cached_property
-    def _tokenizer(self) -> CompiledTokenizer:
-        tokenizer = Tokenizer.from_file(self._file("tokenizer.json", self._model.vocabulary_sha256))
-        tokenizer.padding = None
-        tokenizer.truncation = Truncation(max_length=_MAX_TOKENS)
-        return tokenizer.compile()
+    def _vocabulary(self) -> Any:
+        return sentencepiece.SentencePieceProcessor(model_file=_download(*_VOCABULARY))
 
     @cached_property
     def _session(self) -> Any:
         options = onnxruntime.SessionOptions()
         options.enable_cpu_mem_arena = False  # less memory for slightly more time
         return onnxruntime.InferenceSession(
-            self._file("onnx/model_quantized.onnx", self._model.model_sha256),
+            _download(
+                self._model.repository,
+                self._model.revision,
+                "onnx/model_quantized.onnx",
+                self._model.model_sha256,
+            ),
             options,
             providers=["CPUExecutionProvider"],
         )
@@ -104,11 +112,12 @@ class OnnxEmbedder:
         return self._embed(self._model.passage_prefix + text)
 
     def _embed(self, text: str) -> list[float]:
-        encoded = self._tokenizer.encode(text)
+        pieces = self._vocabulary.encode(text.strip())[: _MAX_TOKENS - 2]
+        ids = [_START, *(piece + 1 if piece else _UNKNOWN for piece in pieces), _END]
         values = {
-            "input_ids": encoded.ids,
-            "attention_mask": encoded.attention_mask,
-            "token_type_ids": encoded.type_ids,
+            "input_ids": ids,
+            "attention_mask": [1] * len(ids),
+            "token_type_ids": [0] * len(ids),
         }
         inputs = {item.name for item in self._session.get_inputs()}
         feed = {
@@ -120,10 +129,11 @@ class OnnxEmbedder:
         vector = tokens.mean(axis=0) if self._model.pooling is Pooling.MEAN else tokens[0]
         return [float(value) for value in vector / np.linalg.norm(vector)]
 
-    def _file(self, name: str, sha256: str) -> str:
-        path = hf_hub_download(self._model.repository, name, revision=self._model.revision)
-        with open(path, "rb") as file:
-            actual = hashlib.file_digest(file, "sha256").hexdigest()
-        if actual != sha256:
-            raise EmbeddingModelError(f"Prüfsumme von {self._model.repository}/{name} ist falsch")
-        return path
+
+def _download(repository: str, revision: str, name: str, sha256: str) -> str:
+    path = hf_hub_download(repository, name, revision=revision)
+    with open(path, "rb") as file:
+        actual = hashlib.file_digest(file, "sha256").hexdigest()
+    if actual != sha256:
+        raise EmbeddingModelError(f"Prüfsumme von {repository}/{name} ist falsch")
+    return path

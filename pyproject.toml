@@ -16,8 +16,8 @@ dependencies = [
     "pydantic-settings>=2.6",
     "pypdf>=7.4.2",
     "pyyaml>=6.0.5",
+    "sentencepiece>=0.2.3",
     "sqlalchemy>=2.0",
-    "tokenizers>=1.0.1",
     "typer>=0.15",
 ]
 
@@ -59,7 +59,7 @@ mypy_path = "src"
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["onnxruntime.*", "pgvector.*"]
+module = ["onnxruntime.*", "pgvector.*", "sentencepiece.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -25,7 +25,7 @@ jobs:
       - run: uv sync --locked
       - name: Each part alone, then all, without limits
         run: |
-          .venv/bin/python tools/embedding_probe.py _tokenizer
+          .venv/bin/python tools/embedding_probe.py _vocabulary
           .venv/bin/python tools/embedding_probe.py _session
           .venv/bin/python tools/embedding_probe.py
       - name: With 512 MB and 0.1 CPU

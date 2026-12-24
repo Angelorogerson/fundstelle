@@ -28,7 +28,7 @@ items = load_gold(Path("data/gold/gold.yaml")).items
 questions = [item.question for item in items if item.split is Split.DEV][:20]
 embedder = build_embedder(load_settings())
 show("start", started)
-for part in sys.argv[1:] or ["_tokenizer", "_session"]:
+for part in sys.argv[1:] or ["_vocabulary", "_session"]:
     started = perf_counter()
     getattr(embedder, part)
     show(part, started)
