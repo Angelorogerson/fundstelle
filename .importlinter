@@ -1,0 +1,76 @@
+[importlinter]
+root_package = fundstelle
+include_external_packages = True
+
+[importlinter:contract:domain]
+name = domain imports no other layer and no framework
+type = forbidden
+source_modules =
+    fundstelle.domain
+forbidden_modules =
+    fundstelle.ports
+    fundstelle.services
+    fundstelle.adapters
+    fundstelle.api
+    fundstelle.web
+    fundstelle.cli
+    fundstelle.eval
+    fundstelle.bootstrap
+    fundstelle.config
+    sqlalchemy
+    pydantic
+    alembic
+    typer
+
+[importlinter:contract:ports]
+name = ports import the domain only
+type = forbidden
+source_modules =
+    fundstelle.ports
+forbidden_modules =
+    fundstelle.services
+    fundstelle.adapters
+    fundstelle.api
+    fundstelle.web
+    fundstelle.cli
+    fundstelle.eval
+    fundstelle.bootstrap
+    fundstelle.config
+
+[importlinter:contract:services]
+name = services know neither adapters nor shells
+type = forbidden
+source_modules =
+    fundstelle.services
+forbidden_modules =
+    fundstelle.adapters
+    fundstelle.api
+    fundstelle.web
+    fundstelle.cli
+    fundstelle.eval
+    fundstelle.bootstrap
+
+[importlinter:contract:adapters]
+name = adapters know neither services nor shells
+type = forbidden
+source_modules =
+    fundstelle.adapters
+forbidden_modules =
+    fundstelle.services
+    fundstelle.api
+    fundstelle.web
+    fundstelle.cli
+    fundstelle.eval
+    fundstelle.bootstrap
+
+[importlinter:contract:shells]
+name = shells and evaluation reach adapters through bootstrap only
+type = forbidden
+source_modules =
+    fundstelle.api
+    fundstelle.web
+    fundstelle.cli
+    fundstelle.eval
+forbidden_modules =
+    fundstelle.adapters
+allow_indirect_imports = True
