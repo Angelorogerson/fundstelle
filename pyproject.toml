@@ -11,6 +11,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.6",
     "pypdf>=7.4.2",
+    "pyyaml>=6.0.5",
     "sqlalchemy>=2.0",
     "typer>=0.15",
 ]
@@ -27,6 +28,7 @@ dev = [
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "ruff>=0.8",
+    "types-pyyaml>=6.0.12.20261223",
 ]
 
 [build-system]

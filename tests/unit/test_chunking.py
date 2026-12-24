@@ -11,7 +11,7 @@ from fundstelle.domain.chunking import (
     naive_chunk_matches,
     split_spans,
 )
-from fundstelle.domain.models import Block, Line, Section
+from fundstelle.domain.models import Line, Section
 from fundstelle.domain.structure import detect_structure
 
 
@@ -73,8 +73,8 @@ def test_split_properties(lines: list[str], max_chars: int) -> None:  # T-U-20
 
 
 def test_naive_chunks() -> None:  # T-U-60
-    text = "".join(chr(97 + i % 26) for i in range(1997))
-    chunks = chunk_naively([Block("§1", "§ 1", "§1", text, ((0, 1),))], "spo-2023")
+    text = "".join(chr(97 + i % 26) for i in range(2000))
+    chunks = chunk_naively(text, "spo-2023")
     assert [c.path for c in chunks] == ["naive~1", "naive~2", "naive~3"]
     assert [len(c.text) for c in chunks] == [800, 800, 600]
     assert chunks[0].text[-100:] == chunks[1].text[:100]

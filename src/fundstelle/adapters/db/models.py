@@ -3,8 +3,8 @@
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Text, UniqueConstraint, text
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import Computed, DateTime, ForeignKey, Index, Text, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 BINARY_TEXT = Text(collation="C")
@@ -42,7 +42,10 @@ class DocumentRow(Base):
 
 class SectionRow(Base):
     __tablename__ = "sections"
-    __table_args__ = (UniqueConstraint("document_id", "position"),)
+    __table_args__ = (
+        UniqueConstraint("document_id", "position"),
+        Index("ix_sections_tsv", "tsv", postgresql_using="gin"),
+    )
 
     section_id: Mapped[str] = mapped_column(BINARY_TEXT, primary_key=True)
     document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
@@ -56,3 +59,6 @@ class SectionRow(Base):
     search_text: Mapped[str] = mapped_column(Text)
     refs: Mapped[list[str]] = mapped_column(ARRAY(Text))
     char_count: Mapped[int]
+    tsv: Mapped[str] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('german', search_text)", persisted=True), deferred=True
+    )
