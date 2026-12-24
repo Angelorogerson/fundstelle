@@ -13,6 +13,15 @@ Woran erkennt die CI, dass eine Änderung die Suche verschlechtert?
 - Passen Goldstandard oder Modell nicht zum Bezugswert, ist das ein Fehler und kein Bestehen.
 - Der Bezugswert ändert sich nur in einem eigenen Commit mit Begründung.
 
+**Nachweis, dass die Schranke greift (24.12.2026)**
+
+Die Suche wurde in einem Wegwerf-Branch absichtlich verschlechtert. Beide Jobs schlugen fehl. Bezugswert: Recall@5 0,837, MRR@10 0,652.
+
+| Änderung | Recall@5 | MRR@10 |
+|---|---|---|
+| Höchstlänge der Abschnitte halbiert | 0,779, verletzt | 0,637, gehalten |
+| Vektorsuche ohne Gewicht | 0,577, verletzt | 0,462, verletzt |
+
 **Folgen**
 
 - Eine Frage entspricht bei 52 Fragen 0,019 Recall@5.
