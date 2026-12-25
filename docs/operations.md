@@ -249,12 +249,55 @@ Fällt ein Tarif weg:
 - `monitor.yml` ruft viermal täglich `/health` auf und einmal täglich zusätzlich `/ready` und eine freie Frage. Beim zweiten Fehlschlag schlägt der Lauf fehl und GitHub schickt eine E-Mail. Ein Ausfall soll nach höchstens 8 Stunden auffallen.
 - In öffentlichen Repositories schaltet GitHub zeitgesteuerte Workflows nach [60 Tagen ohne Aktivität](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) ab. Dann kommt auch keine Warnung mehr.
 - Die Nachricht geht an das Konto, das den Zeitplan im Workflow zuletzt geändert hat.
+- Fehler im Programm meldet der Dienst an Sentry, sobald `FUNDSTELLE_SENTRY_DSN` gesetzt ist. Ohne die Variable stehen sie nur in den Logs von Render.
+
+**Sentry einrichten**
+
+Beschreibung der Oberfläche nach der Dokumentation von Sentry vom 25.12.2026, noch nicht im eigenen Konto ausprobiert.
+
+1. Bei [sentry.io](https://sentry.io) ein Konto und eine Organisation anlegen. Unter "Data Storage Location" die EU wählen. Das lässt sich [später nicht ändern](https://docs.sentry.io/organization/data-storage-location/).
+2. Den Vertrag zur Auftragsverarbeitung annehmen ([Übersicht der Verarbeitungen](legal/verarbeitungen.md)).
+3. Ein Projekt für Python anlegen. Seine Adresse (DSN) steht in den Einstellungen des Projekts unter "Client Keys (DSN)". Sie muss [`.ingest.de.sentry.io`](https://docs.sentry.io/security-legal-pii/security/ip-ranges/) enthalten. Sonst speichert die Organisation nicht in der EU: neue Organisation anlegen.
+4. In den Einstellungen der Organisation unter "Security & Privacy" das Speichern von IP-Adressen ausschalten. Fundstelle schickt keine, das ist die zweite Sicherung.
+5. Unter "Monitors", "Alerts" eine Regel anlegen, die bei jedem neuen Problem eine E-Mail schickt.
+6. Den Alarm einmal testen: Die Adresse in `.env.production` eintragen und einen Testfehler schicken.
+
+```
+uv run --env-file .env.production fundstelle test-alarm
+```
+
+In Sentry muss nach kurzer Zeit `RehearsalError` erscheinen, Umgebung `local`. Dazu kommt die E-Mail. Danach das Problem in Sentry als gelöst markieren, sonst meldet sich der nächste Test nicht mehr.
+
+7. Genau diese Adresse in Render eintragen, "Save and deploy". Ist sie keine gültige Adresse, startet der Dienst nicht und die Meldung nennt die Variable. Einen Tippfehler im Schlüssel bemerkt er nicht.
+
+Was gesendet wird: Art des Fehlers und seiner Ursachen, Stelle im Programm (Datei, Modul, Funktion, Zeile), Anfragekennung, Version, Umgebung und Zeitpunkt. Nicht gesendet werden Frage, Antwort, IP-Adresse, Kopfzeilen, Cookies, die aufgerufene Adresse, der Text der Fehlermeldung und der Name des Servers. Mehr lässt der Code nicht zu, und ein Test prüft es (T-S-11). Aufzeichnung von Abläufen und Logs bleibt aus, auch wenn Sentry sie empfiehlt.
+
+Was ankommt: unerwartete Fehler und Ausfälle der Datenbank. Ein gestörter Modellanbieter oder ein leeres Kontingent ist kein Programmfehler und steht in der Wochenübersicht. Mit der Anfragekennung findest du die Zeile dazu in den Logs von Render.
+
+**Wochenübersicht**
+
+Einmal in der Woche am eigenen Rechner:
+
+```
+uv run --env-file .env.production fundstelle stats weekly
+```
+
+Sie zeigt die letzten sieben vollen Tage nach UTC: Fragen und Modellaufrufe je Tag, erreichte Tageslimits, Zustände, Gründe der Enthaltungen, Fehler, Zeiten, entfernte Aussagen, häufige Abschnitte und Meldungen nach Grund. Mit `--weeks 4` reicht sie vier Wochen zurück, mit `--json` kommt sie als JSON.
+
+- Fragen und ihre Prüfsummen zeigt sie nie. Bei weniger als fünf Fragen zu einem Abschnitt steht "unter 5", im JSON `null`.
+- Die Abschnitte sind die gefundenen, nicht die zitierten. Zitate stehen nicht im Protokoll.
+- Aufgezeichnete Beispielantworten zählen mit und brauchen fast keine Zeit. Der Median des Sprachmodells kann deshalb zu gut aussehen.
+- Das Tageslimit liest der Befehl aus `.env.production`. Weicht der Wert in Render von 150 ab, `FUNDSTELLE_LLM_DAILY_LIMIT` auch dort eintragen.
+- Anfragen, die mit 500 oder 503 enden, stehen nicht im Protokoll, sondern in Sentry.
+
+Einen Workflow gibt es dafür absichtlich nicht. Er bräuchte einen Zugang zur Datenbank bei GitHub, und seine Ausgabe wäre öffentlich wie das Repository.
 
 **Jeden Monat, etwa zwei Stunden (Schätzung)**
 
 - Seite öffnen, eine Beispielfrage und eine eigene Frage stellen, eine Fundstelle öffnen.
 - Offene Meldungen ansehen (`reports list`).
 - Sentry ansehen.
+- Übersicht der letzten vier Wochen ansehen (`stats weekly --weeks 4`): Enthaltungen, Fehler und Tage am Tageslimit.
 - Verbrauch ansehen: Render-Stunden (Warnung ab 600), CU-Stunden bei Neon (Warnung ab 80), Neurons bei Cloudflare.
 - Prüfen, ob `monitor` unter "Actions" aktiv ist und zuletzt gelaufen ist.
 - Pull Requests von Dependabot prüfen und mergen.
@@ -311,6 +354,7 @@ Repository, Berichte und Messungen bleiben. Lokal läuft Fundstelle ohne diese D
 | Verhalten bei 5, 10 und 20 gleichzeitigen Nutzern | AP-5.2 und AP-7.16 |
 | Neurons je Antwort und daraus das Tageslimit | AP-6.10 und AP-6.11 |
 | Prüfung der Tarife in den eigenen Konten | vor der ersten Auslieferung |
+| Sentry im eigenen Konto und der Testfehler | vor der ersten Auslieferung |
 | Komma als Trennzeichen bei mehreren gesperrten Paragrafen | beim Einbau der Sperre bestätigen |
 
 In der Notfallübung: Dienst anhalten und auf die Nachricht warten, Notbetrieb einschalten, einen Paragrafen sperren, zurückrollen, Datenbank neu aufbauen. Wo du nachdenken musst, dieses Dokument ergänzen.

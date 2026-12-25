@@ -23,8 +23,10 @@ from fundstelle.bootstrap import (
     build_reports,
     build_repository,
     build_search_service,
+    build_weekly_service,
     delete_expired,
     refresh_role,
+    rehearse_alarm,
     set_up_role,
 )
 from fundstelle.config import Environment, Settings, check_startup, load_settings
@@ -44,6 +46,7 @@ from fundstelle.domain.ingest_report import format_report
 from fundstelle.domain.models import Retriever
 from fundstelle.domain.questions import normalize_question
 from fundstelle.domain.reports import AnswerReport, ReportReason
+from fundstelle.domain.weekly import format_weekly
 from fundstelle.eval.commands import GOLD_FILE, evaluation, gold, require_index
 from fundstelle.eval.gold import Split, load_gold
 from fundstelle.ports.repositories import SaveResult
@@ -561,3 +564,38 @@ def app_role() -> None:
     with expected_errors():
         count = set_up_role(load_settings())
     typer.echo(f"Rolle fundstelle_app eingerichtet, Rechte für {count} Tabellen gesetzt")
+
+
+stats = typer.Typer(help="Betrieb auswerten, ohne Fragen zu zeigen.", no_args_is_help=True)
+app.add_typer(stats, name="stats")
+
+
+@stats.command()
+def weekly(
+    weeks: Annotated[int, typer.Option(min=1, help="Zahl der Wochen bis gestern.")] = 1,
+    as_json: Annotated[bool, typer.Option("--json", help="Übersicht als JSON ausgeben.")] = False,
+) -> None:
+    """Wochenübersicht: Fragen, Enthaltungen, Fehler, Zeiten und Tageslimit."""
+    with expected_errors():
+        settings = load_settings()
+        overview = build_weekly_service(settings).overview(weeks)
+    if as_json:
+        typer.echo(json.dumps(asdict(overview), default=str, ensure_ascii=False, indent=2))
+    else:
+        typer.echo(format_weekly(overview))
+    if len(overview.days) >= settings.query_log_retention_days:
+        typer.echo(
+            f"Achtung: Das Protokoll reicht nur {settings.query_log_retention_days} Tage zurück,"
+            " ältere Tage sind unvollständig",
+            err=True,
+        )
+
+
+@app.command("test-alarm")
+def send_rehearsal() -> None:
+    """Einen Testfehler an Sentry schicken."""
+    with expected_errors():
+        rehearse_alarm(load_settings())
+    typer.echo(
+        "Testfehler abgeschickt. Erscheint in Sentry kein RehearsalError, stimmt die Adresse nicht."
+    )
