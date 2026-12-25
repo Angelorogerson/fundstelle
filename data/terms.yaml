@@ -1,0 +1,102 @@
+version: 1
+terms:
+  - term: "unverzüglich"
+    variants: ["unverzüglich"]
+    explanation: "Ohne schuldhaftes Zögern, also so schnell, wie es dir nach den Umständen möglich ist."
+    source: {kind: external, label: "§ 121 Abs. 1 BGB", url: "https://www.gesetze-im-internet.de/bgb/__121.html"}
+  - term: "Fehlversuch"
+    variants: ["Fehlversuch", "Fehlversuche", "Fehlversuchen"]
+    explanation: "Ein Prüfungsversuch, der als nicht bestanden zählt. Wechselst du den Studiengang, werden bisherige Fehlversuche nicht übertragen."
+    source: {kind: section, section_id: "rpo-2026:§23.2"}
+  - term: "Prüfungsleistung"
+    variants: ["Prüfungsleistung", "Prüfungsleistungen"]
+    explanation: "Eine Leistung, die du selbst erbringst und die mindestens eine prüfende Person bewertet."
+    source: {kind: section, section_id: "rpo-2026:§14.1"}
+  - term: "Studienleistung"
+    variants: ["Studienleistung", "Studienleistungen"]
+    explanation: "Eine unbenotete Leistung, in der Regel während des Semesters. Sie kann eine Vorleistung zu einer Prüfungsleistung sein."
+    source: {kind: section, section_id: "rpo-2026:§14.5"}
+  - term: "Vorleistung"
+    variants: ["Vorleistung", "Vorleistungen"]
+    explanation: "Eine Leistung, die du vor einer Prüfungsleistung erbringen musst, zum Beispiel eine Studienleistung. Näheres regelt die Ordnung deines Studiengangs."
+    source: {kind: section, section_id: "rpo-2026:§14.5"}
+  - term: "ECTS-Punkt"
+    variants: ["ECTS-Punkt", "ECTS-Punkte", "ECTS-Punkten", "ECTS-Leistungspunkt", "ECTS-Leistungspunkte"]
+    explanation: "Maß für den Arbeitsaufwand im Studium. Ein Punkt steht für 25 bis höchstens 30 Stunden im Präsenz- und Selbststudium."
+    source: {kind: section, section_id: "rpo-2026:§13.1"}
+  - term: "Wahlpflichtmodul"
+    variants: ["Wahlpflichtmodul", "Wahlpflichtmodule", "Wahlpflichtmoduls", "Wahlpflichtmodulen"]
+    explanation: "Ein Modul, das du aus einem Katalog wählst, in der Regel zur Vertiefung oder um ein eigenes Profil zu bilden."
+    source: {kind: section, section_id: "rpo-2026:§19"}
+  - term: "Regelstudienzeit"
+    variants: ["Regelstudienzeit"]
+    explanation: "Die vorgesehene Dauer des Studiums, einschließlich praktischer Studienphase, Prüfungszeiten und Abschlussarbeit."
+    source: {kind: section, section_id: "rpo-2026:§8.1"}
+  - term: "asynchrone Prüfung"
+    variants: ["asynchrone Prüfung", "asynchrone Prüfungen", "asynchronen Prüfung"]
+    explanation: "Eine Prüfung ohne Aufsicht. Du arbeitest in einem vorgegebenen Zeitraum selbstständig und gibst bis zu einem festgelegten Termin ab."
+    source: {kind: section, section_id: "rpo-2026:§13.4"}
+  - term: "Prüfungsausschuss"
+    variants: ["Prüfungsausschuss", "Prüfungsausschusses", "Prüfungsausschüsse", "Prüfungsausschüssen"]
+    explanation: "Das Gremium, das für die Einhaltung des Prüfungsverfahrens zuständig ist, zum Beispiel für Termine, Fristen und die Anerkennung ärztlicher Bescheinigungen."
+    source: {kind: section, section_id: "rpo-2026:§11.1~1"}
+  - term: "Prüfungsunfähigkeit"
+    variants: ["Prüfungsunfähigkeit"]
+    explanation: "Du bist wegen Krankheit nicht in der Lage, die Prüfung abzulegen. Das muss aus der ärztlichen Bescheinigung hervorgehen."
+    source: {kind: section, section_id: "rpo-2026:§21.3"}
+  - term: "amtsärztliches Attest"
+    variants: ["amtsärztliches Attest", "amtsärztliche Attest", "amtsärztlichen Attests", "amtsärztlichen Attest"]
+    explanation: "Ein Attest von einer Amtsärztin oder einem Amtsarzt. Der Prüfungsausschuss kann es in Zweifelsfällen oder im Wiederholungsfall verlangen."
+    source: {kind: section, section_id: "rpo-2026:§21.3"}
+  - term: "wichtiger Grund"
+    variants: ["wichtiger Grund", "wichtigen Grund"]
+    explanation: "Er entschuldigt, dass du eine Prüfung versäumst oder von ihr zurücktrittst. Dazu zählt unter anderem die Prüfungsunfähigkeit."
+    source: {kind: section, section_id: "rpo-2026:§21.4"}
+  - term: "Nachteilsausgleich"
+    variants: ["Nachteilsausgleich", "Nachteilsausgleichs", "Nachteilsausgleiche"]
+    explanation: "Angepasste Bedingungen für Studien- und Prüfungsleistungen, zum Beispiel bei Behinderung oder chronischer Krankheit. Nötig ist ein schriftlicher Antrag."
+    source: {kind: section, section_id: "rpo-2026:§24.1"}
+  - term: "Mobilitätssemester"
+    variants: ["Mobilitätssemester", "Mobilitätssemesters"]
+    explanation: "Ein Semester außerhalb der htw saar, zum Beispiel im Ausland. Ablauf und Umfang regelt die Ordnung deines Studiengangs."
+    source: {kind: section, section_id: "rpo-2026:§6.1"}
+  - term: "Learning Agreement"
+    variants: ["Learning Agreement", "Studienvertrag"]
+    explanation: "Ein Vertrag, der vor dem Mobilitätssemester festlegt, welche Studien- und Prüfungsleistungen du dort erbringst."
+    source: {kind: section, section_id: "rpo-2026:§6.2"}
+  - term: "praktische Studienphase"
+    variants: ["praktische Studienphase", "praktischen Studienphase", "praktische Studienphasen"]
+    explanation: "Ein betreuter Abschnitt des Studiums, in der Regel in einem Betrieb oder einer anderen Einrichtung der Berufspraxis."
+    source: {kind: section, section_id: "rpo-2026:§5.1"}
+  - term: "Kolloquium"
+    variants: ["Kolloquium", "Kolloquiums"]
+    explanation: "Du präsentierst das methodische Vorgehen und die wesentlichen Inhalte deiner Abschlussarbeit und diskutierst darüber."
+    source: {kind: section, section_id: "rpo-2026:§4.9"}
+  - term: "Eigenständigkeitserklärung"
+    variants: ["Eigenständigkeitserklärung"]
+    explanation: "Damit erklärst du, dass du die Arbeit eigenständig erstellt hast. Du unterschreibst die Vorlage der Hochschule oder Fakultät und legst sie der Arbeit bei."
+    source: {kind: section, section_id: "rpo-2026:§28.8"}
+  - term: "Plagiat"
+    variants: ["Plagiat", "Plagiats", "Plagiate"]
+    explanation: "Fremde Texte oder Gedanken als eigene Leistung ausgeben. Die Ordnung wertet alle Formen davon als schwerwiegenden Fall des Täuschungsversuchs."
+    source: {kind: section, section_id: "rpo-2026:§26.1"}
+  - term: "Exmatrikulation"
+    variants: ["Exmatrikulation"]
+    explanation: "Das Ende deiner Einschreibung. Sie wird angeordnet, wenn dich der Prüfungsausschuss wegen schwerwiegender Täuschung endgültig von Prüfungen ausschließt."
+    source: {kind: section, section_id: "rpo-2026:§26.3"}
+  - term: "Widerspruch"
+    variants: ["Widerspruch"]
+    explanation: "Damit wehrst du dich gegen eine Entscheidung. Geht es um Täuschung, legst du ihn innerhalb eines Monats nach Bekanntgabe der Note beim Prüfungsamt ein."
+    source: {kind: section, section_id: "rpo-2026:§26.5"}
+  - term: "Gegenvorstellung"
+    variants: ["Gegenvorstellung", "Gegenvorstellungen"]
+    explanation: "Dein begründeter Einwand gegen eine Note. Du richtest ihn innerhalb eines Monats nach der Einsicht in die Prüfungsakten an den Prüfungsausschuss."
+    source: {kind: section, section_id: "rpo-2026:§32.2"}
+  - term: "Rechtsbehelfsbelehrung"
+    variants: ["Rechtsbehelfsbelehrung"]
+    explanation: "Der Teil eines Bescheids, der erklärt, wie, wo und in welcher Frist du gegen ihn vorgehen kannst."
+    source: {kind: external, label: "§ 58 Abs. 1 VwGO", url: "https://www.gesetze-im-internet.de/vwgo/__58.html"}
+  - term: "Transcript of Records"
+    variants: ["Transcript of Records"]
+    explanation: "Eine Übersicht über erbrachte Leistungen. Zum Abschluss bekommst du sie in englischer Sprache."
+    source: {kind: section, section_id: "rpo-2026:§30.3"}

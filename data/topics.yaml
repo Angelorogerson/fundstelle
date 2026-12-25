@@ -1,14 +1,165 @@
 version: 1
+high_stakes_triggers:
+  - "letzter versuch"
+  - "letzte versuch"
+  - "letzten versuch"
+  - "letztem versuch"
+  - "letztversuch"
+  - "drittversuch"
+  - "endgültig"
+  - "prüfungsanspruch"
+  - "exmatrikulation"
+  - "exmatrikuliert"
+  - "zwangsexmatrikulation"
+  - "rauswerfen"
+  - "rausgeworfen"
+  - "täuschung"
+  - "täuschungsversuch"
+  - "getäuscht"
+  - "geschummelt"
+  - "plagiat"
+  - "plagiats"
+  - "frist verpasst"
+  - "frist versäumt"
+  - "frist abgelaufen"
+  - "widerspruch"
 topics:
-  - {key: failed_exam, title: "Prüfung nicht bestanden"}
-  - {key: illness, title: "Krank vor oder am Prüfungstag"}
-  - {key: registration, title: "An- und Abmeldung"}
-  - {key: final_attempt, title: "Letzter Versuch, endgültiges Nichtbestehen"}
-  - {key: recognition, title: "Anerkennung und Anrechnung"}
-  - {key: disadvantage, title: "Nachteilsausgleich und Schutzfristen"}
-  - {key: thesis, title: "Abschlussarbeit"}
-  - {key: internship, title: "Praktische Studienphase"}
-  - {key: grading, title: "Noten"}
-  - {key: cheating, title: "Täuschung, Plagiat, KI"}
-  - {key: appeal, title: "Bewertung anfechten"}
-  - {key: study_progress, title: "Studienverlauf"}
+  - key: failed_exam
+    title: "Prüfung nicht bestanden"
+    description: "Wiederholen, Zahl der Versuche, Fehlversuche"
+    high_stakes: false
+    section_paths: ["rpo:§20.2", "rpo:§23.1", "rpo:§23.2", "rpo:§23.3", "rpo:§23.5"]
+    contacts: [exam_office, study_advice]
+    examples:
+      - "Klausur verhauen: Wie oft kann ich sie noch schreiben?"
+      - "In welchem Zeitraum finden Nachschreibklausuren statt?"
+      - "Kann ich eine Studienleistung in jedem Semester nachholen?"
+      - "Darf ich eine bestandene Klausur noch einmal schreiben, um besser zu werden?"
+  - key: illness
+    title: "Krank vor oder am Prüfungstag"
+    description: "Attest, Rücktritt, krankes Kind"
+    high_stakes: false
+    section_paths: ["rpo:§21.2", "rpo:§21.3", "rpo:§21.4"]
+    contacts: [exam_office]
+    examples:
+      - "Ich liege am Prüfungstag mit Fieber im Bett. Was muss ich jetzt tun?"
+      - "Reicht ein normales Attest oder muss ich zum Amtsarzt?"
+      - "Darf ich trotz Krankschreibung eine Klausur mitschreiben?"
+      - "Wie schnell muss ich das Attest einreichen?"
+  - key: registration
+    title: "An- und Abmeldung"
+    description: "Fristen, Termine, versäumte Prüfungen"
+    high_stakes: false
+    section_paths: ["rpo:§20.1", "rpo:§20.3", "rpo:§20.4", "rpo:§21.1", "rpo:§21.4"]
+    contacts: [exam_office]
+    examples:
+      - "Wer legt fest, bis wann ich mich von einer Klausur abmelden kann?"
+      - "Muss ich selbst nachsehen, ob meine Prüfungsanmeldung geklappt hat?"
+      - "Was passiert im dualen Studium, wenn ich die Anmeldung vergesse?"
+      - "Kann ein Prüfungstermin noch kurzfristig verschoben werden?"
+  - key: final_attempt
+    title: "Letzter Versuch, endgültiges Nichtbestehen"
+    description: "Weitere Versuche, Bewertung, Folgen für das Studium"
+    high_stakes: true
+    section_paths: ["rpo:§22.3"]
+    contacts: [exam_office, study_advice, psychological_counselling]
+    examples:
+      - "Vor mir liegt der letzte Versuch. Wird die Klausur anders bewertet als sonst?"
+      - "Gibt es im Bachelor in Ausnahmen einen vierten Versuch?"
+      - "Was ist, wenn ich auch beim dritten Mal durchfalle?"
+  - key: recognition
+    title: "Anerkennung und Anrechnung"
+    description: "Leistungen aus anderem Studium, Ausland oder Beruf"
+    high_stakes: false
+    section_paths: ["rpo:§6", "rpo:§27"]
+    contacts: [exam_office, international_office]
+    examples:
+      - "Ich habe schon woanders studiert. Welche Prüfungen muss ich nicht noch einmal machen?"
+      - "Kann ich mir Kenntnisse aus meiner Ausbildung anrechnen lassen?"
+      - "Was muss ich vor einem Auslandssemester klären, damit die Kurse zählen?"
+      - "Was steht im Zeugnis, wenn die Hochschule im Ausland andere Noten vergibt?"
+  - key: disadvantage
+    title: "Nachteilsausgleich und Schutzfristen"
+    description: "Behinderung, chronische Krankheit, Schwangerschaft, Kinder, Pflege"
+    high_stakes: false
+    section_paths: ["rpo:§24"]
+    contacts: [disability_officer, family_office, exam_office]
+    examples:
+      - "Ich bin chronisch krank. Kann ich in Prüfungen mehr Zeit bekommen?"
+      - "Ich bin schwanger. Was lässt sich bei meinen Prüfungen anpassen?"
+      - "Wird Rücksicht genommen, wenn ich Angehörige pflege?"
+      - "Wer kann mich beim Antrag auf Nachteilsausgleich unterstützen?"
+  - key: thesis
+    title: "Abschlussarbeit"
+    description: "Zulassung, Thema, Bearbeitungszeit, Abgabe, Kolloquium"
+    high_stakes: false
+    section_paths: ["rpo:§4.9", "rpo:§12.2", "rpo:§12.3", "rpo:§28", "rpo:§29"]
+    contacts: [exam_office]
+    examples:
+      - "Wie viele Monate habe ich für die Bachelorarbeit?"
+      - "Ich bin während der Abschlussarbeit krank geworden. Wie weit lässt sich die Abgabe verschieben?"
+      - "Kann ich die Bachelorarbeit zu zweit schreiben?"
+      - "Was erwartet mich im Kolloquium?"
+      - "Meine Bachelorarbeit wurde mit 5,0 bewertet. Wie geht es weiter?"
+  - key: internship
+    title: "Praktische Studienphase"
+    description: "Ort, Aufgaben, Wiederholung"
+    high_stakes: false
+    section_paths: ["rpo:§5", "rpo:§23.4"]
+    contacts: [internship_office]
+    examples:
+      - "Geht die Praxisphase auch in einem Forschungsprojekt an der Hochschule?"
+      - "Welche Aufgaben soll ich in der Praxisphase bekommen?"
+      - "Ich habe die Praxisphase nicht bestanden. Bekomme ich eine zweite Chance?"
+  - key: grading
+    title: "Noten"
+    description: "Notenstufen, Gesamtnote, Bonuspunkte, Bekanntgabe"
+    high_stakes: false
+    section_paths:
+      - "rpo:§14.6"
+      - "rpo:§14.7"
+      - "rpo:§20.5"
+      - "rpo:§22.1"
+      - "rpo:§22.2"
+      - "rpo:§22.4"
+      - "rpo:§22.5"
+      - "rpo:§22.6"
+    contacts: [exam_office]
+    examples:
+      - "Wie setzt sich meine Abschlussnote zusammen?"
+      - "Wird ein Schnitt von 2,35 auf- oder abgerundet?"
+      - "Kann ich mit Übungsaufgaben im Semester meine Klausurnote verbessern?"
+      - "Wie lange muss ich nach der Klausur auf mein Ergebnis warten?"
+  - key: cheating
+    title: "Täuschung, Plagiat, KI"
+    description: "Unerlaubte Hilfsmittel, fremde Texte, Einsatz von KI"
+    high_stakes: true
+    section_paths: ["rpo:§26", "rpo:§31"]
+    contacts: [exam_office, student_representation]
+    examples:
+      - "Ich wurde mit einem Spickzettel erwischt. Was kommt auf mich zu?"
+      - "Was muss ich aufschreiben, wenn ich in der Hausarbeit KI benutzen darf?"
+      - "Kann ich wegen eines Plagiats mein Studium verlieren?"
+      - "Kann ein Betrug auch nach dem Abschluss noch Folgen haben?"
+  - key: appeal
+    title: "Bewertung anfechten"
+    description: "Einsicht, Gegenvorstellung, Bescheid"
+    high_stakes: true
+    section_paths: ["rpo:§11.4", "rpo:§32"]
+    contacts: [exam_office, student_representation, complaints_office]
+    examples:
+      - "Ich finde meine Note ungerecht. Was kann ich dagegen tun?"
+      - "Wer entscheidet am Ende, ob meine Note geändert wird?"
+      - "Ich kann am Termin der Klausureinsicht nicht. Bekomme ich einen anderen?"
+      - "Schaut bei einem klaren Korrekturfehler noch jemand anderes auf meine Klausur?"
+  - key: study_progress
+    title: "Studienverlauf"
+    description: "Regelstudienzeit, Mindestpunkte, Teilzeit"
+    high_stakes: false
+    section_paths: ["rpo:§8", "rpo:§9", "rpo:§11.5", "rpo:§13.1", "rpo:§25"]
+    contacts: [study_advice, student_service]
+    examples:
+      - "Ich hänge im Studium hinterher. Ab wann wird das gefährlich?"
+      - "Kann ich in Teilzeit einen eigenen Prüfungsplan bekommen?"
+      - "Wie viel Arbeit steckt in einem ECTS-Punkt?"
+      - "Wie viele Semester dauern Bachelor und Master zusammen?"
