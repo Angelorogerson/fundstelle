@@ -59,9 +59,7 @@ def ask(
     question: Annotated[str, Form()] = "",
     topic: Annotated[str, Form()] = "",
 ) -> Response:
-    if request.headers.get("Sec-Fetch-Site") == "cross-site":
-        # A form on another website would spend the daily quota from the addresses of its
-        # visitors. All current browsers send this header, and no page can change it.
+    if _is_cross_site(request):
         return html_error(
             request,
             403,
@@ -110,6 +108,14 @@ class ReportForm(BaseModel):
 @router.post("/reports")
 def report(request: Request, form: Annotated[ReportForm, Form()]) -> Response:
     """Report an answer (US-23)."""
+    if _is_cross_site(request):
+        return html_error(
+            request,
+            403,
+            "Meldung nicht angenommen",
+            "Diese Meldung hat eine andere Website abgeschickt. Bitte melde die Antwort hier"
+            " selbst.",
+        )
     services = _services(request)
     if not _is_storable(form.request_id) or not services.reports.add(form.request_id, form.reason):
         return html_error(
@@ -275,6 +281,15 @@ def _add_to_log(request: Request, **fields: object) -> None:
 
 def _is_htmx(request: Request) -> bool:
     return request.headers.get("HX-Request") == "true"
+
+
+def _is_cross_site(request: Request) -> bool:
+    """Sent by a form on another website.
+
+    It would spend the daily quota or store reports from the addresses of its visitors. All
+    current browsers send this header, and no page can change it.
+    """
+    return request.headers.get("Sec-Fetch-Site") == "cross-site"
 
 
 def _documents(services: Services) -> list[StoredDocument]:

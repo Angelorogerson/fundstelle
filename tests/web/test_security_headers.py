@@ -10,12 +10,19 @@ from tests.web.stand_ins import HTMX, QUESTION, Site
 
 CROSS_SITE = {"Sec-Fetch-Site": "cross-site"}
 FORM = {"data": {"question": QUESTION}}
+REPORT = {"data": {"request_id": "c0ffee12", "reason": "wrong"}}
 RESPONSES: list[tuple[int, str, str, dict[str, Any]]] = [
     (200, "GET", "/", {}),
     (200, "POST", "/ask", FORM),
     (200, "POST", "/ask", FORM | {"headers": HTMX}),
     (200, "GET", "/search?q=Frist", {}),
     (200, "GET", "/sections/rpo-2026:%C2%A723.1", {}),
+    (200, "GET", "/impressum", {}),
+    (200, "GET", "/datenschutz", {}),
+    (200, "GET", "/nutzungshinweise", {}),
+    (200, "POST", "/reports", REPORT),
+    (403, "POST", "/reports", REPORT | {"headers": CROSS_SITE}),
+    (422, "POST", "/reports", {}),
     (200, "GET", "/static/app.js", {}),
     (200, "GET", "/openapi.json", {}),
     (200, "GET", "/health", {}),

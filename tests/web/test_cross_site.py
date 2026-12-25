@@ -1,7 +1,7 @@
 """Requests that another website makes the browser of a visitor send.
 
-There are no accounts and no cookies, so they can change nothing. But every question to the
-page may cost a call of the daily quota, and the strangers' addresses avoid the rate limit.
+There are no accounts and no cookies. But every question to the page may cost a call of the
+daily quota, every report is stored, and the strangers' addresses avoid the rate limit.
 """
 
 import pytest
@@ -20,15 +20,27 @@ def test_question_from_another_site_is_not_asked(headers: dict[str, str]) -> Non
     assert site.asked.calls == []
 
 
+@pytest.mark.parametrize("headers", [FOREIGN, FOREIGN | HTMX])
+def test_report_from_another_site_is_not_stored(headers: dict[str, str]) -> None:
+    site = Site()
+    page = site.report(403, headers, request_id="c0ffee12", reason="wrong")
+    assert "Diese Meldung hat eine andere Website abgeschickt." in page.text
+    assert site.reported.calls == []
+
+
 @pytest.mark.parametrize("origin", ["same-origin", "same-site", "none", None])
 def test_own_questions_are_asked(origin: str | None) -> None:
     """Old browsers and programs do not send the header."""
     site = Site()
-    site.ask(headers={"Sec-Fetch-Site": origin} if origin else {})
-    assert len(site.asked.calls) == 1
+    headers = {"Sec-Fetch-Site": origin} if origin else {}
+    site.ask(headers=headers)
+    site.report(200, headers, request_id="c0ffee12", reason="wrong")
+    assert len(site.asked.calls) == len(site.reported.calls) == 1
 
 
-@pytest.mark.parametrize("path", ["/search?q=Frist", "/sections/rpo-2026:%C2%A723.1", "/"])
+@pytest.mark.parametrize(
+    "path", ["/search?q=Frist", "/sections/rpo-2026:%C2%A723.1", "/", "/impressum"]
+)
 def test_links_from_other_sites_work(path: str) -> None:
     Site().get(path, headers=FOREIGN)
 

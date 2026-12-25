@@ -13,7 +13,15 @@ FORGED = {
 
 @pytest.mark.parametrize(
     "path",
-    ["/search/?q=Frist", "/static", "/health/", "/api/v1/documents/", "/api/v1/sections/x%2F"],
+    [
+        "/search/?q=Frist",
+        "/static",
+        "/health/",
+        "/impressum/",
+        "/datenschutz/",
+        "/api/v1/documents/",
+        "/api/v1/sections/x%2F",
+    ],
 )
 def test_no_redirect_to_a_forged_host(path: str) -> None:
     """The framework would send `/search/` to `http://<Host header>/search`."""
