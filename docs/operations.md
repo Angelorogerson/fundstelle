@@ -1,0 +1,254 @@
+**Betriebshandbuch**
+
+Stand: 25.12.2026. Für eine Person, die den Dienst allein betreibt. Geschrieben vor der ersten Auslieferung: Kein Schritt wurde bisher am echten Dienst geübt. Angaben in `<…>` fehlen noch.
+
+**Im Notfall zuerst prüfen**
+
+In dieser Reihenfolge, jeweils im Browser:
+
+1. `<Adresse des Dienstes>/health`. Bis zu zwei Minuten warten, der Dienst schläft nach einer Pause.
+2. `<Adresse des Dienstes>/ready`. Bei 503 eine Minute warten und neu laden, die Datenbank schläft auch.
+3. Auf der Seite eine Beispielfrage stellen, danach eine eigene Frage.
+4. Statusseiten: [Render](https://status.render.com), [Neon](https://neonstatus.com), [Cloudflare](https://www.cloudflarestatus.com). Liegt es am Anbieter, abwarten.
+
+| Was du siehst | Wahrscheinliche Ursache | Was du tust |
+|---|---|---|
+| `/health` antwortet erst nach einer Minute | Kaltstart | nichts |
+| `/health` antwortet nicht, Render zeigt den Dienst als gesperrt | Stunden oder Datenverkehr des Monats verbraucht | bis Monatsende warten, Ursache suchen (Abschnitt Kostenlose Tarife) |
+| Dienst startet immer wieder neu | Einstellung fehlt oder Speicher über 512 MB | Logs in Render lesen; fehlt eine Einstellung, nennt die Meldung sie; nach einem Release zurückrollen |
+| `/ready` meldet dauerhaft 503 | Zugangsdaten, Kontingent von Neon oder fehlende Vektoren | Neon-Konsole ansehen, dann `fundstelle index`, zuletzt Datenbank neu aufbauen |
+| Beispielfragen gehen, eigene Fragen zeigen den Hinweis auf das Tageskontingent | Tageslimit erreicht oder Notbetrieb eingeschaltet | bis 00:00 UTC warten oder Notbetrieb beenden |
+| Eigene Fragen zeigen "Die Antwort konnte gerade nicht erzeugt werden" | Modellanbieter gestört oder Token ungültig | Token prüfen; dauert es länger, Notbetrieb einschalten |
+| Tageskontingent ist schon morgens leer | jemand fragt automatisiert | Notbetrieb einschalten, Logs auf viele 429 prüfen |
+| Eine Antwort ist falsch | Modell, Suche oder neue Fassung | Paragraf sperren |
+| Seit dem letzten Release ist etwas kaputt | Fehler im Release | zurückrollen |
+
+**Einstellungen ändern**
+
+Alles, was schnell gehen muss, ist eine Umgebungsvariable in Render:
+
+1. [Render-Dashboard](https://dashboard.render.com) öffnen, Dienst wählen, links "Environment".
+2. Wert ändern.
+3. "Save and deploy" wählen. "Save only" ändert am laufenden Dienst nichts.
+4. Nach dem Neustart `/ready` und eine Frage prüfen.
+
+Normale Werte im Betrieb:
+
+| Variable | Wert |
+|---|---|
+| `FUNDSTELLE_ENV` | `production` |
+| `FUNDSTELLE_DATABASE_URL` | Neon, beginnt mit `postgresql+psycopg://`, endet mit `sslmode=require` |
+| `FUNDSTELLE_LLM_MODE` | `replay` |
+| `FUNDSTELLE_LLM_FALLBACK_MODE` | `openai_compat` |
+| `FUNDSTELLE_LLM_API_BASE`, `FUNDSTELLE_LLM_API_MODEL`, `FUNDSTELLE_LLM_API_KEY` | Zugang zu Cloudflare Workers AI |
+| `FUNDSTELLE_LLM_DAILY_LIMIT` | `150`, nach der Messung des Modells anpassen |
+| `FUNDSTELLE_EMBEDDING_BACKEND` | `onnx` |
+| `FUNDSTELLE_RATE_LIMIT_SECRET` | langer Zufallswert, ohne ihn startet der Dienst nicht |
+| `FUNDSTELLE_BLOCKED_SECTIONS` | leer |
+| `FUNDSTELLE_SENTRY_DSN` | Adresse des Sentry-Projekts |
+
+Alle anderen Variablen behalten den Standard aus `.env.example`.
+
+**Notbetrieb einschalten**
+
+Im Notbetrieb laufen Suche und Beispielantworten weiter, es geht keine Frage an Cloudflare. Er hilft nicht, wenn die Datenbank fehlt.
+
+1. In Render prüfen, dass `FUNDSTELLE_LLM_MODE=replay` gesetzt ist.
+2. `FUNDSTELLE_LLM_FALLBACK_MODE` leeren.
+3. "Save and deploy".
+4. Prüfen: Eine Beispielfrage wird beantwortet. Eine eigene Frage zeigt Suchtreffer und den Hinweis auf das Kontingent. Das ist im Notbetrieb richtig so.
+5. Die tägliche Überwachung stellt eine freie Frage und kann im Notbetrieb deshalb fehlschlagen. Das ist dann kein Ausfall.
+
+Zurück in den Normalbetrieb: `FUNDSTELLE_LLM_FALLBACK_MODE=openai_compat`, "Save and deploy", eigene Frage prüfen.
+
+**Einen Paragrafen sperren**
+
+Für gemeldete oder selbst entdeckte falsche Antworten. Erst sperren, dann die Ursache suchen.
+
+1. `FUNDSTELLE_BLOCKED_SECTIONS` in Render setzen, zum Beispiel `rpo:§23`. Ohne Jahr der Fassung; alle Absätze sind mit gesperrt. Mehrere durch Komma trennen: `rpo:§23,rpo:§27`.
+2. "Save and deploy".
+3. Prüfen: Eine Frage zu diesem Paragrafen ergibt "Zu diesem Paragrafen wird gerade eine Antwort überprüft". Suche und Originaltext bleiben erreichbar.
+4. Ursache klären: Antwort mit dem Originaltext vergleichen, eine Goldfrage für den Fall ergänzen, beheben, messen, ausliefern.
+5. Sperre lösen und dieselbe Frage noch einmal stellen.
+
+Offene Meldungen ansehen (sie enthalten nie die Frage):
+
+```
+uv run --env-file .env.production fundstelle reports list
+```
+
+**Zurückrollen**
+
+Scheitert der Rauchtest nach einem Release, liefert `release.yml` das vorige Image selbst wieder aus. Von Hand, Ziel höchstens 15 Minuten:
+
+1. Render-Dashboard, Dienst, "Deploys".
+2. Beim letzten guten Deploy "Rollback" wählen und bestätigen.
+3. `/ready`, eine Beispielfrage und eine eigene Frage prüfen.
+4. Einstellungen prüfen. Ein Rollback nimmt auch die Umgebungsvariablen des alten Deploys. Eine Sperre oder der Notbetrieb kann dadurch weg sein, obwohl das Dashboard sie noch zeigt.
+5. Den Fehler in einem neuen Release beheben. Einen bestehenden Tag nie verschieben.
+
+Grenzen:
+
+- Images, die Render selbst baut, sind im kostenlosen Tarif nur 7 Tage lang wählbar. Danach den guten Stand als neues Release ausliefern.
+- Die Datenbank ändert sich beim Zurückrollen nicht. Läuft die alte Version nicht mit der neuen Struktur, hilft nur der Neuaufbau mit dem Code der alten Version.
+
+Quelle: [Render, Rollbacks](https://render.com/docs/rollbacks), geprüft am 25.12.2026. Wie sich eine geänderte Einstellung nach einem Rollback verhält, in der Notfallübung ausprobieren.
+
+**Datenbank neu aufbauen**
+
+Es gibt keine eigene Sicherung. Alles Wichtige entsteht neu aus dem Repository. Verloren gehen Protokoll, Meldungen, Zähler für Tageslimit und Anfragen. Ziel: höchstens 60 Minuten.
+
+Wurde die Datenbank erst in den letzten 6 Stunden beschädigt, zuerst in der [Neon-Konsole](https://console.neon.tech) die Wiederherstellung auf einen früheren Zeitpunkt versuchen.
+
+Vorbereitung:
+
+- Ein eigener Rechner mit dem Repository auf dem Stand des laufenden Releases. Render bietet im kostenlosen Tarif keine Shell.
+- Eine Datei `.env.production` im Hauptordner mit `FUNDSTELLE_DATABASE_URL` und `FUNDSTELLE_EMBEDDING_BACKEND=onnx`. Git ignoriert sie. Ohne `--env-file .env.production` arbeiten alle Befehle mit der lokalen Datenbank. Eine in der Shell gesetzte Variable gleichen Namens hat Vorrang.
+- Ist die alte Datenbank noch lesbar: Meldungen mit `reports list --all` ansehen und notieren.
+
+Schritte:
+
+1. In Neon ein neues Projekt in der Region Frankfurt anlegen. Die Region lässt sich später nicht ändern.
+2. Verbindungszeichenkette in `.env.production` eintragen. Der Anfang muss `postgresql+psycopg://` lauten, Neon zeigt `postgresql://`.
+3. Tabellen anlegen, Ordnung einlesen, Vektoren berechnen:
+
+```
+uv run --env-file .env.production fundstelle db upgrade
+uv run --env-file .env.production fundstelle ingest data/corpus/rpo-2026.pdf --doc-key rpo-2026 --title "Rahmenprüfungsordnung der htw saar" --short-title RPO --version-label "Fassung vom 14.07.2026" --valid-from 2026-10-01 --applies-to "alle Bachelor- und Master-Studiengänge der htw saar"
+uv run --env-file .env.production fundstelle index
+```
+
+4. Kontrolle:
+
+```
+uv run --env-file .env.production fundstelle documents
+uv run --env-file .env.production fundstelle search "Wie oft darf ich eine Prüfung wiederholen?"
+```
+
+`documents` muss `rpo-2026` mit 138 Abschnitten als aktiv zeigen, `search` muss Treffer liefern.
+
+5. `FUNDSTELLE_DATABASE_URL` in Render ersetzen, "Save and deploy".
+6. `/ready`, eine Beispielfrage und eine eigene Frage prüfen.
+7. Erst wenn Schritt 6 gelungen ist, das alte Neon-Projekt löschen. Es enthält noch das Protokoll. Das Löschen ist endgültig.
+
+Ein Skript für den Neuaufbau ist vorgesehen (AP-7.13). Sobald es da ist, ersetzt es die Schritte 3 und 4.
+
+Getrennte Rollen: Vorgesehen ist, dass der Dienst sich mit der eingeschränkten Rolle `fundstelle_app` verbindet und nur Migrationen und Einlesen die Eigentümerrolle nutzen (AP-7.9). Sobald das gebaut ist, gehört in Schritt 5 die Zeichenkette von `fundstelle_app`.
+
+**Ein Release ausliefern**
+
+1. `CHANGELOG.md` ergänzen, Pull Request nach `main`, alle Prüfungen grün.
+2. Release auf Staging prüfen: lokaler Container mit eigenem Neon-Branch, nie mit der Datenbank des Betriebs.
+3. Tag `v*` setzen. `release.yml` prüft, baut das Image, wartet auf deine Freigabe, führt Migrationen aus, liefert aus und macht den Rauchtest.
+4. Danach selbst eine eigene Frage stellen und den Bericht auf GitHub Pages mit dem Release-Text vergleichen.
+
+**Ein Schlüssel ist öffentlich geworden**
+
+Zuerst widerrufen, dann aufräumen:
+
+| Schlüssel | Wo erneuern |
+|---|---|
+| Token von Cloudflare | Cloudflare-Dashboard, altes Token löschen, neues nur mit Recht für Workers AI |
+| Passwort der Datenbank | Neon-Konsole, Passwort der Rolle zurücksetzen |
+| Deploy-Hook | Render, "Settings", "Regenerate hook", danach das GitHub Secret `RENDER_DEPLOY_HOOK` ersetzen |
+| `FUNDSTELLE_RATE_LIMIT_SECRET` | neuen Zufallswert setzen, die Zähler beginnen neu |
+
+Danach die neuen Werte in Render eintragen, "Save and deploy", die Git-Historie bereinigen und den Vorfall in `docs/security.md` festhalten. Könnten Daten von Personen betroffen sein, sofort prüfen, ob eine Meldung an die Aufsichtsbehörde nötig ist. Art. 33 DSGVO verlangt sie möglichst binnen 72 Stunden, nachdem der Vorfall bekannt wurde.
+
+**Kostenlose Tarife und ihre Grenzen**
+
+Geprüft am 25.12.2026 auf den verlinkten Seiten, noch nicht in den eigenen Konten.
+
+| Dienst | Was frei ist | Was am Limit passiert |
+|---|---|---|
+| [Render, Web-Dienst](https://render.com/docs/free) | 512 MB, 0,1 CPU; schläft nach 15 Minuten, wacht in etwa einer Minute auf; 750 Stunden im Monat für den ganzen Workspace | alle kostenlosen Dienste im Workspace stehen bis Monatsende |
+| [Render, Datenverkehr und Builds](https://render.com/pricing) | 5 GB ausgehend und 500 Build-Minuten im Monat; Logs 7 Tage | ohne Zahlungsmethode: Dienste gesperrt oder keine neuen Builds bis Monatsende; mit Zahlungsmethode: kostet Geld |
+| [Neon](https://neon.com/docs/introduction/plans) | 1 GB je Projekt, 100 CU-Stunden und 5 GB Datenverkehr im Monat; schläft nach 5 Minuten; 6 Stunden Rückblick, ein Snapshot | Datenbank steht bis zum nächsten Abrechnungszeitraum; bei vollem Speicher schlagen nur Schreibvorgänge fehl; Daten bleiben erhalten |
+| [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | 10.000 Neurons pro Tag, neu ab 00:00 UTC (1 Uhr im Winter, 2 Uhr im Sommer) | Aufrufe schlagen fehl, keine Kosten im Free-Tarif |
+| [Sentry](https://sentry.io/pricing/) | ein Nutzer, 5.000 Fehler im Monat, ein Uptime-Monitor | weitere Fehler werden [nicht angenommen](https://docs.sentry.io/pricing/quotas/) |
+| [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) | Standard-Runner frei für öffentliche Repositories | nur wenn das Repository privat wird |
+| GitHub Pages | frei für öffentliche Repositories (Stand 03.12.2026, nicht erneut geprüft); [weiche Grenze](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) 100 GB im Monat | Abrufe können gebremst werden |
+
+Daraus folgt:
+
+- Den Dienst nie künstlich wach halten. Dauerbetrieb braucht bis zu 744 Render-Stunden und etwa 186 CU-Stunden bei Neon.
+- Bei Render keine Zahlungsmethode hinterlegen. Dann sperrt Render, statt Geld zu verlangen.
+- `/health` fragt die Datenbank nie ab, sonst hält jede Prüfung Neon wach.
+- Liegt ein weiteres Projekt im selben Render-Workspace, teilen sich beide die 750 Stunden (OP-8, offen).
+- Das eigene Limit von 150 Aufrufen am Tag liegt unter dem Kontingent von Cloudflare. Rechnerisch reichen 10.000 Neurons für etwa 340 Antworten mit `llama-3.1-8b-instruct-fp8-fast`; gemessen ist das noch nicht, und das Modell ist noch nicht gewählt.
+
+Fällt ein Tarif weg:
+
+| Dienst | Sofort | Danach |
+|---|---|---|
+| Render | Link im README durch Bericht ersetzen | anderer Container-Dienst, das Image bleibt gleich |
+| Neon | Dienst anhalten | anderer PostgreSQL-Anbieter mit pgvector, Datenbank neu aufbauen |
+| Cloudflare Workers AI | Notbetrieb | anderer OpenAI-kompatibler Anbieter; vorher Modell neu messen, Verträge und Datenschutzerklärung prüfen |
+| Sentry | `FUNDSTELLE_SENTRY_DSN` leeren | Logs in Render |
+| GitHub Actions | Prüfungen vor jedem Push lokal ausführen | Qualitätsschranke nur bei Änderungen am Kern |
+
+**Überwachung**
+
+- `monitor.yml` ruft viermal täglich `/health` auf und einmal täglich zusätzlich `/ready` und eine freie Frage. Beim zweiten Fehlschlag schlägt der Lauf fehl und GitHub schickt eine E-Mail. Ein Ausfall soll nach höchstens 8 Stunden auffallen.
+- In öffentlichen Repositories schaltet GitHub zeitgesteuerte Workflows nach [60 Tagen ohne Aktivität](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) ab. Dann kommt auch keine Warnung mehr.
+- Die Nachricht geht an das Konto, das den Zeitplan im Workflow zuletzt geändert hat.
+
+**Jeden Monat, etwa zwei Stunden (Schätzung)**
+
+- Seite öffnen, eine Beispielfrage und eine eigene Frage stellen, eine Fundstelle öffnen.
+- Offene Meldungen ansehen (`reports list`).
+- Sentry ansehen.
+- Verbrauch ansehen: Render-Stunden (Warnung ab 600), CU-Stunden bei Neon (Warnung ab 80), Neurons bei Cloudflare.
+- Prüfen, ob `monitor` unter "Actions" aktiv ist und zuletzt gelaufen ist.
+- Pull Requests von Dependabot prüfen und mergen.
+- Tarifseiten ansehen und das Prüfdatum in diesem Dokument ändern.
+
+Das Protokoll wird bei jedem Start auf 30 Tage gekürzt. Von Hand: `uv run --env-file .env.production fundstelle log prune`.
+
+**Jedes Semester, zu Beginn der Vorlesungszeit, vier bis sechs Stunden (Schätzung)**
+
+- [Übersicht der htw saar](https://www.htwsaar.de/studium-und-lehre/im-studium/gesetze-und-studentische-ordnungen) auf eine neue Fassung prüfen. Suchmaschinen genügen nicht, sie zeigten zuletzt die alte Fassung zuerst.
+- Jede Anlaufstelle öffnen und `checked_at` in `data/contacts.yaml` ändern. `fundstelle content check` warnt ab 180 Tagen.
+- Angaben in Impressum, Datenschutzerklärung und [Übersicht der Verarbeitungen](legal/verarbeitungen.md) mit den Einstellungen im Betrieb vergleichen.
+
+**Eine neue Fassung ist erschienen**
+
+Frist: 14 Tage. Ist sie bis dahin nicht eingelesen, Notbetrieb einschalten.
+
+1. Am selben Tag den Warnhinweis auf jeder Seite einschalten. `<Wie das geht, steht noch nicht fest.>`
+2. PDF und Quelle in `data/corpus/` ergänzen, neue Kennung `rpo-<Jahr>` vergeben.
+3. Lokal mit `ingest --dry-run` prüfen, dann einlesen und mit `sections` ansehen.
+4. `data/topics.yaml`, `data/terms.yaml` und Goldstandard anpassen, `content check` und `gold check` ausführen, messen. Ein neuer Bezugswert braucht einen eigenen Commit.
+5. Beispielfragen neu aufzeichnen (`fundstelle record`).
+6. In der Datenbank des Betriebs mit `ingest --no-activate` einlesen, dann `index`.
+7. Release ausliefern und direkt danach `fundstelle documents activate rpo-<Jahr>` ausführen.
+
+**Wann über Geld zu reden ist**
+
+- Das Tageslimit ist an mehr als 5 Tagen im Monat erreicht, oder es fallen mehr als 600 Render-Stunden an.
+- Dann aktuelle Preise einholen und bewusst entscheiden. Ohne Entscheidung wird nichts gebucht.
+
+**Abschalten**
+
+Regel: Fehlt ein Semester lang die Zeit für die Pflege, wird der Dienst abgeschaltet. Veraltete Auskünfte sind schlechter als keine.
+
+1. Hinweis mit Datum ins README, Link auf den Dienst entfernen.
+2. `monitor` unter "Actions" abschalten, sonst kommt jeden Tag eine Warnung.
+3. Dienst in Render anhalten oder löschen.
+4. Projekt in Neon löschen. Damit sind Protokoll, Meldungen und Zähler weg.
+5. Token bei Cloudflare löschen, Projekt in Sentry löschen, GitHub Secrets entfernen.
+
+Repository, Berichte und Messungen bleiben. Lokal läuft Fundstelle ohne diese Dienste weiter.
+
+**Noch nicht gemessen oder geübt**
+
+| Was | Woher es kommt |
+|---|---|
+| Speicherspitze, Image-Größe, Kaltstart des ganzen Dienstes | AP-7.2, [ADR-0010](adr/0010-hosting-on-render-and-neon.md) |
+| Dauer von Zurückrollen und Neuaufbau | Notfallübung, AP-7.15 |
+| Verhalten bei 5, 10 und 20 gleichzeitigen Nutzern | AP-5.2 und AP-7.16 |
+| Neurons je Antwort und daraus das Tageslimit | AP-6.10 und AP-6.11 |
+| Prüfung der Tarife in den eigenen Konten | vor der ersten Auslieferung |
+| Komma als Trennzeichen bei mehreren gesperrten Paragrafen | beim Einbau der Sperre bestätigen |
+
+In der Notfallübung: Dienst anhalten und auf die Nachricht warten, Notbetrieb einschalten, einen Paragrafen sperren, zurückrollen, Datenbank neu aufbauen. Wo du nachdenken musst, dieses Dokument ergänzen.
