@@ -1,0 +1,71 @@
+# Browser tests against the running application, with recorded answers instead of a model.
+name: e2e
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
+        env:
+          POSTGRES_USER: fundstelle
+          POSTGRES_PASSWORD: fundstelle
+          POSTGRES_DB: fundstelle
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fundstelle -d fundstelle"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      FUNDSTELLE_ENV: ci
+      FUNDSTELLE_DATABASE_URL: postgresql+psycopg://fundstelle:fundstelle@localhost:5432/fundstelle
+      EVIDENCE: --tracing retain-on-failure --screenshot only-on-failure --full-page-screenshot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --locked --group e2e
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/huggingface
+          key: models-default-${{ hashFiles('src/fundstelle/adapters/embedding/onnx.py') }}
+      - name: Version of Playwright
+        id: playwright
+        run: |
+          version="$(uv run --group e2e playwright --version)" # "Version 1.2.3"
+          echo "version=${version#* }" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Browsers and their system libraries
+        run: uv run --group e2e playwright install --with-deps chromium firefox webkit
+      - name: Build the database from the repository
+        run: uv run --group e2e python tools/rebuild_db.py
+      - name: All tests in Chromium
+        run: uv run --group e2e pytest tests/e2e $EVIDENCE --output test-results/chromium
+      - name: The main flows in Firefox and WebKit
+        run: >
+          uv run --group e2e pytest tests/e2e $EVIDENCE --output test-results/others
+          -m every_browser --browser firefox --browser webkit
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: traces-and-screenshots
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
