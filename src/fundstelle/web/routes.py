@@ -59,6 +59,15 @@ def ask(
     question: Annotated[str, Form()] = "",
     topic: Annotated[str, Form()] = "",
 ) -> Response:
+    if request.headers.get("Sec-Fetch-Site") == "cross-site":
+        # A form on another website would spend the daily quota from the addresses of its
+        # visitors. All current browsers send this header, and no page can change it.
+        return html_error(
+            request,
+            403,
+            "Frage nicht angenommen",
+            "Diese Frage hat eine andere Website abgeschickt. Bitte stelle sie hier selbst.",
+        )
     services = _services(request)
     try:
         answer = services.ask.ask(question, topic=topic or None, request_id=_request_id(request))
