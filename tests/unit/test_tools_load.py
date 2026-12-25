@@ -232,11 +232,20 @@ def test_memory_and_cpu_of_a_container(tmp_path: Path) -> None:
     with container.watched():
         cpu.write_text("usage_usec 3000000\nnr_periods 300\nnr_throttled 230\n")
     assert container.numbers(requests=40) == {
+        "ended": False,
         "memory_peak_mb": 310,
         "own_memory_peak_mb": 250,
         "cpu_ms_per_request": 50,
         "throttled_share": 0.9,
     }
+
+
+def test_container_that_dies_is_reported(
+    instance: Instance, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, report = report_of(instance, tmp_path, "--cgroup", str(tmp_path / "gone"), requests=1)
+    assert report["container"]["ended"]
+    assert "Der Container wurde während der Messung beendet." in capsys.readouterr().out
 
 
 def test_pages_are_read_as_the_application_writes_them() -> None:

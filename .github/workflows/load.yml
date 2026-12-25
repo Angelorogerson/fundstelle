@@ -115,20 +115,29 @@ jobs:
             done
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Cold start with ten people at once
+      - name: Several people right after the start
         run: |
-          docker rm -f app > /dev/null
-          $START > /dev/null
-          until curl -fs -o /dev/null "$BASE/health"; do sleep 0.2; done
-          group="/sys/fs/cgroup$(cut -d: -f3 "/proc/$(docker inspect -f '{{.State.Pid}}' app)/cgroup")"
           {
             echo
-            echo "**Zehn Personen gleich nach dem Start**"
+            echo "**Mehrere Personen gleich nach dem Start**"
             echo
-            echo '```'
-            python3 tools/load.py "$BASE" --users 10 --seconds 30 --cgroup "$group" || true
-            docker inspect -f 'Container: {{.State.Status}}, Speicher erschöpft: {{.State.OOMKilled}}' app
-            echo '```'
+            echo "| Personen | Fehler | Speicherspitze | Speicher erschöpft |"
+            echo "|---|---|---|---|"
+            for users in 2 5 10; do
+              docker rm -f app > /dev/null
+              $START > /dev/null
+              until curl -fs -o /dev/null "$BASE/health"; do sleep 0.2; done
+              group="/sys/fs/cgroup$(cut -d: -f3 "/proc/$(docker inspect -f '{{.State.Pid}}' app)/cgroup")"
+              python3 tools/load.py "$BASE" --users "$users" --seconds 30 --cgroup "$group" \
+                --json crowd.json > /dev/null || true
+              killed=nein
+              if [ "$(docker inspect -f '{{.State.OOMKilled}}' app)" = true ]; then
+                killed=ja
+                echo "CROWD=killed" >> "$GITHUB_ENV"
+              fi
+              jq -r --arg killed "$killed" '[.users, "\(.total.errors) von \(.total.requests)",
+                "\(.container.memory_peak_mb) MB", $killed] | "| \(join(" | ")) |"' crowd.json
+            done
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: 1, 5, 10 and 20 people
@@ -150,7 +159,7 @@ jobs:
             echo
             echo "**Mit Pause zum Lesen**"
             echo
-            for users in 5 10 20; do measure --users "$users" --seconds 180 --pause 30; done
+            for users in 20 40 60; do measure --users "$users" --seconds 180 --pause 30; done
             echo
             docker inspect -f 'Container: {{.State.Status}}, Speicher erschöpft: {{.State.OOMKilled}}' app
             echo
@@ -228,5 +237,7 @@ jobs:
             if grep -qi quarzlabor app.log; then echo "Eine Frage steht im Log."; exit 1; fi
             echo "- keine Frage im Log, $(wc -l < app.log) Zeilen geprüft"
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Nobody may exhaust the memory by asking right after the start
+        run: test "$CROWD" != killed
       - if: failure()
-        run: docker logs --tail 200 app
+        run: docker logs --tail 50 app

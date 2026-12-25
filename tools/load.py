@@ -194,18 +194,26 @@ class Container:
     def __init__(self, group: Path) -> None:
         self._group = group
         self._used = self._own = 0
+        self._before: dict[str, int] = {}
         self._cpu: dict[str, int] = {}
+        self._ended = False
 
     def _sample(self) -> None:
-        memory = numbers_in(self._group / "memory.stat")
-        current = int((self._group / "memory.current").read_text())
+        try:
+            memory = numbers_in(self._group / "memory.stat")
+            current = int((self._group / "memory.current").read_text())
+            cpu = numbers_in(self._group / "cpu.stat")
+        except OSError:  # the group disappears together with the container
+            self._ended = True
+            return
         # The same as in `docker stats`: without files the kernel can drop at once.
         self._used = max(self._used, current - memory["inactive_file"])
         self._own = max(self._own, memory["anon"])
+        self._before = self._before or cpu
+        self._cpu = {name: value - self._before.get(name, 0) for name, value in cpu.items()}
 
     @contextmanager
     def watched(self) -> Iterator[None]:
-        before = numbers_in(self._group / "cpu.stat")
         done = Event()
 
         def watch() -> None:
@@ -221,14 +229,13 @@ class Container:
             done.set()
             thread.join()
             self._sample()
-            after = numbers_in(self._group / "cpu.stat")
-            self._cpu = {name: value - before.get(name, 0) for name, value in after.items()}
 
     def numbers(self, requests: int) -> dict[str, Any]:
         periods = self._cpu.get("nr_periods", 0)
         throttled = self._cpu.get("nr_throttled", 0) / periods if periods else 0
-        cpu_ms = self._cpu["usage_usec"] / 1000
+        cpu_ms = self._cpu.get("usage_usec", 0) / 1000
         return {
+            "ended": self._ended,
             "memory_peak_mb": round(self._used / 2**20),
             "own_memory_peak_mb": round(self._own / 2**20),
             "cpu_ms_per_request": round(cpu_ms / requests) if requests else None,
@@ -301,6 +308,8 @@ def as_text(report: dict[str, Any]) -> str:
             f"Rechenzeit: {container['cpu_ms_per_request']} ms je Anfrage,"
             f" gebremst in {german(container['throttled_share'] * 100, 0)} % der Zeitscheiben",
         ]
+        if container["ended"]:
+            lines.append("Der Container wurde während der Messung beendet.")
     return "\n".join(lines)
 
 
