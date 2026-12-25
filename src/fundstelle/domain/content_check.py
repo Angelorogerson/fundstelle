@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from fundstelle.domain.content import Contact, Term, Topic
+from fundstelle.domain.hints import covers
 from fundstelle.domain.questions import normalize_question
 
 MAX_EXPLANATION_CHARS = 200
@@ -86,7 +87,7 @@ def check_content(
             f"{topic.key}: Abschnittspfad {path} gibt es nicht"
             for topic in topics
             for path in topic.section_paths
-            if not any(_covers(path, section_id) for section_id in section_ids)
+            if not any(covers(path, section_id) for section_id in section_ids)
         ]
         errors += [
             f"{term.term}: Abschnitt {term.source_section_id} gibt es nicht"
@@ -106,15 +107,6 @@ def check_content(
         if contact.checked_at > today
     ]
     return ContentReport(tuple(errors), tuple(warnings))
-
-
-def _covers(path: str, section_id: str) -> bool:
-    """Tell whether `rpo:§23` covers a section such as `rpo-2026:§23.1~2`."""
-    doc_type, _, wanted = path.partition(":")
-    doc_key, _, found = section_id.partition(":")
-    return doc_key.partition("-")[0] == doc_type and (
-        found == wanted or found.startswith((f"{wanted}.", f"{wanted}~"))
-    )
 
 
 def _repeated(values: Iterable[str]) -> list[str]:

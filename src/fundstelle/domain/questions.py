@@ -5,6 +5,7 @@ import re
 from fundstelle.domain.errors import InvalidQuestionError
 
 _PUNCTUATION_AT_END = re.compile(r"[\s.?!…,;:]+$")
+_NOT_TEXT = re.compile(r"[\x00\ud800-\udfff]")
 
 
 def normalize_question(question: str) -> str:
@@ -22,4 +23,7 @@ def checked_question(question: str, min_chars: int, max_chars: int) -> str:
         raise InvalidQuestionError(
             f"Die Frage muss zwischen {min_chars} und {max_chars} Zeichen lang sein."
         )
+    # Neither the database nor UTF-8 can hold these.
+    if _NOT_TEXT.search(trimmed):
+        raise InvalidQuestionError("Die Frage enthält Zeichen, die kein Text sind.")
     return trimmed
