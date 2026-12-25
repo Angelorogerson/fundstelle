@@ -8,7 +8,7 @@ Fundstelle beantwortet Fragen zu Prüfungsordnungen – mit Beleg oder gar nicht
 
 **Stand**
 
-- Vorhanden: Einlesen der Ordnung, hybride Suche, Antworten mit Beleg, Oberfläche, API, Container-Image.
+- Vorhanden: Einlesen der Ordnung, hybride Suche, Antworten mit Beleg, Oberfläche, API, Container-Image, Meldungen zu Antworten, Limits, Fehlerberichte ohne Fragetext und Wochenübersicht.
 - Gemessen: Die Suche findet auf dem Entwicklungsteil im Mittel 84 Prozent der richtigen Abschnitte unter den ersten fünf (Recall@5 0,84). Das ist vorläufig, denn die 110 Goldfragen hat noch kein Mensch bestätigt.
 - Noch nicht gemessen: wie gut die Antworten sind. Bisher liefen sie nur mit einer Attrappe statt eines Sprachmodells.
 - Es gibt noch keinen öffentlichen Dienst.
