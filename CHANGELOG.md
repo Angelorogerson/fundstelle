@@ -13,4 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - German full-text search with direct hits for sections named in the question; command `search`
 - Gold standard with 110 draft questions; command `gold check`
 - Retrieval metrics, stored runs, comparison and report; commands `eval run`, `eval compare`, `eval report`
+- Embeddings with multilingual-e5-small on ONNX Runtime; command `index`
+- Vector search and hybrid search with reciprocal rank fusion; option `--retriever`
+- Quality gate for the search; command `eval gate` and job `retrieval-gate`
 - CI: lint, unit tests, integration tests, secret scan

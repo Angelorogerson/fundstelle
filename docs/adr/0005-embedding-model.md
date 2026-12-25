@@ -1,0 +1,35 @@
+**ADR-0005: multilingual-e5-small als Embedding-Modell**
+
+Stand: 24.12.2026. Status: angenommen, vorläufig bis zur Bestätigung des Goldstandards.
+
+**Regel, vor der Messung festgelegt**
+
+Gewählt wird das kleinste Modell, dessen Recall@5 in der hybriden Suche höchstens 0,02 unter dem besten liegt.
+
+**Messung**
+
+Alle Modelle laufen als int8-Fassung mit ONNX Runtime, gemessen auf 52 Fragen des Entwicklungsteils. Das Volltextgewicht beträgt 0,5.
+
+| Modell | Datei | Recall@5 hybrid | MRR@10 hybrid | Recall@5 nur Vektor | mit 512 MB und 0,1 CPU |
+|---|---|---|---|---|---|
+| multilingual-e5-small | 118 MB | 0,837 | 0,652 | 0,788 | Spitze 370 MB, 0,10 s je Frage |
+| multilingual-e5-base | 278 MB | 0,837 | 0,669 | 0,846 | abgebrochen, zu wenig Speicher |
+| bge-m3 | 569 MB | 0,779 | 0,700 | 0,837 | abgebrochen, zu wenig Speicher |
+
+**Entscheidung**
+
+`intfloat/multilingual-e5-small`. Es erfüllt die Regel und ist als einziges mit dem kostenlosen Hosting vereinbar.
+
+**Was dabei auffiel**
+
+- Die Datei `tokenizer.json` belegt geladen etwa 350 MB und sprengte die Grenze. Das ursprüngliche SentencePiece-Vokabular braucht etwa 70 MB. In 504 Vergleichstexten, darunter alle Abschnitte und Goldfragen, wich nur die Behandlung von Leerraum am Rand und von ausgeschriebenen Sonderzeichen wie `<s>` ab. Leerraum am Rand wird jetzt vorher entfernt. Sonderzeichen in einer Frage gelten als gewöhnlicher Text.
+- int8-Modelle rechnen nicht auf jedem Prozessor gleich. In acht Läufen mit e5-small blieb Recall@5 der hybriden Suche gleich, MRR@10 schwankte um 0,004. Bei e5-base schwankte Recall@5 der Vektorsuche zwischen 0,788 und 0,846.
+
+**Grenzen**
+
+- Die 370 MB gelten für Suche ohne Webserver und Datenbankverbindung. Der ganze Dienst wird vor der Veröffentlichung gemessen.
+- Modell und Gewicht wurden auf denselben 52 Fragen gewählt. Auf neuen Fragen ist mit etwas schlechteren Werten zu rechnen.
+
+**Folgen**
+
+Nach einem Modellwechsel sind Vektoren, Bezugswert und die Schwellen der Enthaltung neu zu bestimmen.

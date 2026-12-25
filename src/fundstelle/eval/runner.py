@@ -127,8 +127,13 @@ def git_state() -> dict[str, str | bool]:
 
 
 def hardware() -> dict[str, str | int | None]:
+    cpu = platform.processor()
+    cpuinfo = Path("/proc/cpuinfo")
+    if cpuinfo.exists():  # Linux names only the architecture otherwise
+        names = [line for line in cpuinfo.read_text().splitlines() if line.startswith("model name")]
+        cpu = names[0].partition(":")[2].strip() if names else cpu
     return {
-        "cpu": platform.processor() or platform.machine(),
+        "cpu": cpu or platform.machine(),
         "cpu_count": os.cpu_count(),
         "system": platform.system(),
     }

@@ -15,6 +15,19 @@ flowchart LR
     B -->|mit Fehler| X[nichts gespeichert]
 ```
 
+**Suche**
+
+```mermaid
+flowchart LR
+    Q[Frage] --> L[Volltext<br/>20 Treffer]
+    Q --> E[Fragevektor<br/>ONNX] --> V[Vektorsuche<br/>20 Treffer]
+    L --> F[Rangfusion]
+    V --> F
+    F --> T[Trefferliste]
+```
+
+Nennt die Frage einen Paragrafen, stehen dessen Abschnitte immer vorn. `fundstelle index` berechnet fehlende Vektoren; fehlen welche, bricht die Suche mit einem Hinweis ab.
+
 **Regeln, die nicht offensichtlich sind**
 
 - Ein Abschnitt ist ein Absatz oder ein Paragraf ohne Absätze. Seine Kennung ist `rpo-2026:§23.1`; Teile überlanger Absätze enden auf `~1`, `~2`.

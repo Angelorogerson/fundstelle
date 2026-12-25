@@ -8,6 +8,8 @@ from typing import Annotated
 import typer
 
 from fundstelle.bootstrap import (
+    build_embedder,
+    build_embedding_repository,
     build_repository,
     build_search_service,
     comparison_search_service,
@@ -15,8 +17,9 @@ from fundstelle.bootstrap import (
 from fundstelle.config import Settings, load_settings
 from fundstelle.console import expected_errors
 from fundstelle.domain.chunking import chunk_naively, naive_chunk_matches, plain_text
-from fundstelle.domain.models import Section
+from fundstelle.domain.models import Retriever, Section
 from fundstelle.eval.compare import compare_runs
+from fundstelle.eval.gate import check_gate, format_gate, load_baseline
 from fundstelle.eval.gold import (
     Gold,
     Split,
@@ -28,6 +31,7 @@ from fundstelle.eval.gold import (
 from fundstelle.eval.report import build_report
 from fundstelle.eval.runner import (
     ItemResult,
+    RunError,
     build_run,
     git_state,
     hardware,
@@ -40,6 +44,7 @@ from fundstelle.services.search import SearchService
 
 GOLD_FILE = Path("data/gold/gold.yaml")
 RUNS = Path("eval/runs")
+BASELINE = Path("eval/baseline.json")
 
 gold = typer.Typer(help="Goldstandard verwalten.", no_args_is_help=True)
 evaluation = typer.Typer(help="Messen und vergleichen.", no_args_is_help=True)
@@ -82,6 +87,7 @@ def check(
 def run(
     split: Annotated[Split, typer.Option(help="Teil des Goldstandards.")] = Split.DEV,
     chunker: Annotated[Chunker, typer.Option(help="naive nur zum Vergleich.")] = Chunker.STRUCTURE,
+    retriever: Annotated[Retriever, typer.Option(help="Suchverfahren.")] = Retriever.HYBRID,
     label: Annotated[str, typer.Option(help="Zusatz im Namen des Laufs.")] = "",
     file: GoldFile = GOLD_FILE,
     out: Annotated[Path, typer.Option(help="Ordner für Läufe.")] = RUNS,
@@ -90,9 +96,11 @@ def run(
     with expected_errors():
         settings = load_settings()
         found = load_gold(file)
-        results = _measure(settings, found, split, chunker)
+        if retriever is not Retriever.LEXICAL and chunker is Chunker.STRUCTURE:
+            require_index(settings)
+        results = _measure(settings, found, split, chunker, retriever)
         now = datetime.now(UTC)
-        parts = [f"{now:%Y-%m-%dT%H-%M-%SZ}", "lexical", split.value]
+        parts = [f"{now:%Y-%m-%dT%H-%M-%SZ}", retriever.value, split.value]
         parts += [
             part for part in (chunker.value if chunker is Chunker.NAIVE else "", label) if part
         ]
@@ -104,13 +112,19 @@ def run(
                 "gold_version": found.version,
                 "gold_reviewed": all(item.reviewed for item in found.items),
                 "split": split.value,
-                "retriever": "lexical",
+                "retriever": retriever.value,
                 "chunker": chunker.value,
-                "embedding_model": None,
+                "embedding_model": (
+                    None if retriever is Retriever.LEXICAL else build_embedder(settings).model_name
+                ),
                 "prompt_version": None,
                 "config": {
                     "k_lexical": settings.k_lexical,
                     "lexical_match": settings.lexical_match.value,
+                    "k_vector": settings.k_vector,
+                    "rrf_k": settings.rrf_k,
+                    "rrf_weight_lexical": settings.rrf_weight_lexical,
+                    "rrf_weight_vector": settings.rrf_weight_vector,
                     "chunk_max_chars": settings.chunk_max_chars,
                 },
                 "hardware": hardware(),
@@ -138,6 +152,19 @@ def compare(before: Path, after: Path) -> None:
 
 
 @evaluation.command()
+def gate(
+    run_file: Annotated[Path, typer.Argument(metavar="LAUF")],
+    baseline: Annotated[Path, typer.Option(help="Datei mit dem Bezugswert.")] = BASELINE,
+) -> None:
+    """Lauf mit dem Bezugswert vergleichen; Exitcode 1, wenn er zu weit darunter liegt."""
+    with expected_errors():
+        rows = check_gate(load_run(run_file), load_baseline(baseline))
+    typer.echo(format_gate(rows))
+    if not all(row.ok for row in rows):
+        raise typer.Exit(1)
+
+
+@evaluation.command()
 def report(
     run_file: Annotated[Path, typer.Argument(metavar="LAUF")],
     out: Annotated[Path | None, typer.Option(help="Zieldatei, sonst Ausgabe.")] = None,
@@ -151,16 +178,27 @@ def report(
         out.write_text(text, encoding="utf-8", newline="\n")
 
 
+def require_index(settings: Settings) -> None:
+    """An incomplete index would silently find less."""
+    model = build_embedder(settings).model_name
+    if missing := len(build_embedding_repository(settings).missing(model)):
+        raise RunError(
+            f"Für {missing} Abschnitte fehlen Vektoren. Bitte 'fundstelle index' ausführen"
+        )
+
+
 def _corpus(settings: Settings, found: Gold) -> list[Section]:
     repository = build_repository(settings)
     return [section for key in found.corpus for section in repository.sections_of(key)]
 
 
-def _measure(settings: Settings, found: Gold, split: Split, chunker: Chunker) -> list[ItemResult]:
+def _measure(
+    settings: Settings, found: Gold, split: Split, chunker: Chunker, retriever: Retriever
+) -> list[ItemResult]:
     items = [item for item in found.items if item.split is split]
 
     def ids(service: SearchService, question: str) -> list[str]:
-        return [hit.section_id for hit in service.search(question)]
+        return [hit.section_id for hit in service.search(question, retriever)]
 
     if chunker is Chunker.STRUCTURE:
         stored = build_search_service(settings)

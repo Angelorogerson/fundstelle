@@ -8,10 +8,15 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.14",
+    "huggingface-hub>=2.8.0",
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
+    "pgvector>=0.5.1",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.6",
     "pypdf>=7.4.2",
     "pyyaml>=6.0.5",
+    "sentencepiece>=0.2.3",
     "sqlalchemy>=2.0",
     "typer>=0.15",
 ]
@@ -52,6 +57,10 @@ strict = true
 packages = ["fundstelle"]
 mypy_path = "src"
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["onnxruntime.*", "pgvector.*", "sentencepiece.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

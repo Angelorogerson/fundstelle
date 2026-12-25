@@ -27,7 +27,6 @@ class Environment(StrEnum):
 
 
 class EmbeddingBackend(StrEnum):
-    SENTENCE_TRANSFORMERS = "sentence_transformers"
     ONNX = "onnx"
     FAKE = "fake"
 
@@ -54,17 +53,15 @@ class Settings(BaseSettings):
         "postgresql+psycopg://fundstelle:fundstelle@localhost:5432/fundstelle"
     )
 
-    embedding_backend: EmbeddingBackend = EmbeddingBackend.SENTENCE_TRANSFORMERS
+    embedding_backend: EmbeddingBackend = EmbeddingBackend.ONNX
     embedding_model: str = "intfloat/multilingual-e5-small"
-    embedding_query_prefix: str = "query: "
-    embedding_passage_prefix: str = "passage: "
 
     chunk_max_chars: int = Field(default=1200, gt=0)
     lexical_match: LexicalMatch = LexicalMatch.ANY
     k_lexical: int = Field(default=20, gt=0)
     k_vector: int = Field(default=20, gt=0)
     rrf_k: int = Field(default=60, gt=0)
-    rrf_weight_lexical: float = Field(default=1.0, ge=0)
+    rrf_weight_lexical: float = Field(default=0.5, ge=0)
     rrf_weight_vector: float = Field(default=1.0, ge=0)
     context_n: int = Field(default=6, gt=0)
     context_max_chars: int = Field(default=6000, gt=0)

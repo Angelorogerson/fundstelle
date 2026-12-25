@@ -26,4 +26,14 @@
 - Fragen nah am Wortlaut erreichen Recall@5 von 0,83, Fragen in Alltagssprache nur 0,15. Der Abstand ist der Grund für die geplante Vektorsuche.
 - Die Zerlegung nach Paragraf und Absatz findet nicht messbar besser als feste Fenster. Warum sie trotzdem gewählt ist, steht in [ADR-0004](adr/0004-structural-chunking.md).
 
-Einzelheiten: [Bericht](eval/2026-12-24_lexical_dev.md), Läufe in `eval/runs/`. Gemessen wurde in der CI, der genannte Commit gehört zum Pull Request.
+**Hybride Suche (24.12.2026, `dev`)**
+
+- Recall@5 steigt von 0,56 auf 0,84, bei Fragen in Alltagssprache von 0,15 auf 0,69. Das Ziel von 0,80 gilt für den Testteil und ist damit noch nicht belegt.
+- Zahlen, Fehleranalyse und eine verworfene Verbesserung: [Bericht](eval/2026-12-24_hybrid_dev.md). Modellwahl: [ADR-0005](adr/0005-embedding-model.md).
+
+**Qualitätsschranke**
+
+- `retrieval-gate` misst jeden Pull Request und vergleicht mit `eval/baseline.json`. Mehr als 0,02 darunter bedeutet Fehlschlag.
+- Ein neuer Bezugswert braucht einen eigenen Commit `eval(baseline): …` mit Begründung ([ADR-0011](adr/0011-quality-gate.md)).
+
+Einzelheiten zur Volltextsuche: [Bericht](eval/2026-12-24_lexical_dev.md), Läufe in `eval/runs/`. Gemessen wurde in der CI, der genannte Commit gehört zum Pull Request.

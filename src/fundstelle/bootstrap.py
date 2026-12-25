@@ -2,15 +2,23 @@
 
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine
 
 from fundstelle.adapters.db.lexical import SqlLexicalSearch, temporary_search
 from fundstelle.adapters.db.repository import SqlDocumentRepository
+from fundstelle.adapters.db.vector import SqlEmbeddingRepository, SqlVectorSearch
+from fundstelle.adapters.embedding.fake import FakeEmbedder
+from fundstelle.adapters.embedding.memory import MemoryVectorSearch
 from fundstelle.adapters.pdf.pypdf_reader import PypdfReader
-from fundstelle.config import LexicalMatch, Settings
+from fundstelle.config import EmbeddingBackend, LexicalMatch, Settings
+from fundstelle.domain.fusion import FusionWeights
 from fundstelle.domain.models import Section
+from fundstelle.ports.embedding import Embedder, EmbeddingRepository
 from fundstelle.ports.repositories import DocumentRepository
+from fundstelle.ports.search import LexicalSearch, VectorSearch
+from fundstelle.services.index import IndexService
 from fundstelle.services.ingest import IngestService
 from fundstelle.services.search import SearchService
 
@@ -28,10 +36,36 @@ def build_ingest_service(settings: Settings) -> IngestService:
     return IngestService(PypdfReader(), build_repository(settings), settings.chunk_max_chars)
 
 
+def build_embedder(settings: Settings) -> Embedder:
+    return _embedder(settings.embedding_backend, settings.embedding_model)
+
+
+@lru_cache(maxsize=1)
+def _embedder(backend: EmbeddingBackend, model: str) -> Embedder:
+    if backend is EmbeddingBackend.FAKE:
+        return FakeEmbedder()
+    # Imported here, because loading the runtime takes time that most commands do not need.
+    from fundstelle.adapters.embedding.onnx import OnnxEmbedder
+
+    return OnnxEmbedder(model)
+
+
+def build_embedding_repository(settings: Settings) -> EmbeddingRepository:
+    return SqlEmbeddingRepository(_engine(settings))
+
+
+def build_index_service(settings: Settings) -> IndexService:
+    return IndexService(build_embedder(settings), build_embedding_repository(settings))
+
+
 def build_search_service(settings: Settings) -> SearchService:
-    match_any = settings.lexical_match is LexicalMatch.ANY
-    return SearchService(
-        SqlLexicalSearch(_engine(settings), match_any=match_any), settings.k_lexical
+    engine = _engine(settings)
+    embedder = build_embedder(settings)
+    return _search_service(
+        settings,
+        SqlLexicalSearch(engine, match_any=settings.lexical_match is LexicalMatch.ANY),
+        SqlVectorSearch(engine, embedder.model_name),
+        embedder,
     )
 
 
@@ -40,6 +74,23 @@ def comparison_search_service(
     settings: Settings, sections: Sequence[Section]
 ) -> Iterator[SearchService]:
     """Search the given chunks instead of the stored ones."""
+    embedder = build_embedder(settings)
+    vectors = {s.section_id: embedder.embed_passage(s.search_text) for s in sections}
     match_any = settings.lexical_match is LexicalMatch.ANY
     with temporary_search(_engine(settings), sections, match_any=match_any) as lexical:
-        yield SearchService(lexical, settings.k_lexical)
+        yield _search_service(settings, lexical, MemoryVectorSearch(vectors), embedder)
+
+
+def _search_service(
+    settings: Settings, lexical: LexicalSearch, vector: VectorSearch, embedder: Embedder
+) -> SearchService:
+    return SearchService(
+        lexical,
+        vector,
+        embedder,
+        k_lexical=settings.k_lexical,
+        k_vector=settings.k_vector,
+        weights=FusionWeights(
+            settings.rrf_k, settings.rrf_weight_lexical, settings.rrf_weight_vector
+        ),
+    )
