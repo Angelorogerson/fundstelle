@@ -20,6 +20,7 @@ from fundstelle.domain.answer import (
 )
 from fundstelle.domain.content import Topic
 from fundstelle.domain.context import ContextItem, select_context
+from fundstelle.domain.curated import prefer
 from fundstelle.domain.errors import LanguageModelError, UnknownTopicError
 from fundstelle.domain.hints import (
     HIGH_STAKES,
@@ -44,6 +45,7 @@ from fundstelle.ports.repositories import DocumentRepository
 from fundstelle.services.search import SearchService
 
 _SHOWN_HITS = 10
+_TOPIC_SECTIONS = 3
 _LOGGED_HITS = 5
 _NEAREST = 3
 
@@ -139,9 +141,9 @@ class AskService:
         raised; they come back as an answer with the status `error` and the hits.
         """
         question = checked_question(question, self._min_question_chars, self._max_question_chars)
-        chosen = self._topic(topic)
+        chosen = self._topic(topic) or self._topic_of_example(question)
         started = self._clock.monotonic()
-        found = self._retrieve(question)
+        found = self._retrieve(question, chosen)
         retrieval = _milliseconds(self._clock.monotonic() - started)
         answer = self._answer(question, found, retrieval)
         answer = self._with_hints(answer, question, chosen, found)
@@ -158,8 +160,18 @@ class AskService:
                 return topic
         raise UnknownTopicError("Diese Lebenslage gibt es nicht")
 
-    def _retrieve(self, question: str) -> _Found:
+    def _topic_of_example(self, question: str) -> Topic | None:
+        """An example gets the same context when it is clicked, typed or recorded."""
+        asked = normalize_question(question)
+        for topic in self._catalog.topics():
+            if asked in map(normalize_question, topic.examples):
+                return topic
+        return None
+
+    def _retrieve(self, question: str, topic: Topic | None) -> _Found:
         hits = self._search.search(question, Retriever.HYBRID)
+        if topic and topic.section_paths:
+            hits = prefer(hits, self._sections_of(topic), _TOPIC_SECTIONS)
         sections = {
             section.section_id: section
             for section in self._documents.get_sections([hit.section_id for hit in hits])
@@ -175,6 +187,15 @@ class AskService:
             },
         )
 
+    def _sections_of(self, topic: Topic) -> list[str]:
+        """The curated sections of a life situation, in the order of the regulations."""
+        return [
+            section.section_id
+            for document in self._documents.list_documents(include_inactive=False)
+            for section in self._documents.sections_of(document.info.doc_key)
+            if any(covers(path, section.section_id) for path in topic.section_paths)
+        ]
+
     def _answer(self, question: str, found: _Found, retrieval_ms: int) -> Answer:
         """Abstain or ask the model. Hints and the total time follow in `ask`."""
         abstained = Answer(
@@ -185,7 +206,9 @@ class AskService:
             abstain_reason=AbstainReason.NO_RELEVANT_SECTION,
             nearest_sections=tuple(map(found.citation, found.sections[:_NEAREST])),
         )
-        if should_abstain(signals_of(found.hits), self._thresholds):
+        if not any(hit.curated for hit in found.hits) and should_abstain(
+            signals_of(found.hits), self._thresholds
+        ):
             return abstained
         # Only from the shown hits, so a reader can see everything the model was given.
         context = select_context(

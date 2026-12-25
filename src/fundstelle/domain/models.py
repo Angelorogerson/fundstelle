@@ -111,6 +111,8 @@ class SearchHit:
     cosine: float | None = None
     direct: bool = False
     """True if the question named this section; such hits come first."""
+    curated: bool = False
+    """True if the section was moved up because it belongs to the chosen life situation."""
 
 
 @dataclass(frozen=True)
