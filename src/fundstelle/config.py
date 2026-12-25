@@ -8,6 +8,7 @@ do not need it, such as migrations, work without a model.
 from enum import StrEnum
 from pathlib import Path
 from typing import Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, HttpUrl, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -124,6 +125,16 @@ def load_settings(env_file: str | None = ".env") -> Settings:
         raise ConfigurationError("Ungültige Konfiguration. " + "; ".join(problems)) from None
 
 
+def _keeps_the_key_private(address: str) -> bool:
+    """The key goes to this address: encrypted, or without leaving this computer."""
+    try:
+        url = urlsplit(address)
+        local = url.hostname in {"localhost", "127.0.0.1", "::1"}
+    except ValueError:
+        return False
+    return bool(url.hostname) and (url.scheme == "https" or (url.scheme == "http" and local))
+
+
 def check_startup(settings: Settings) -> None:
     """Reject incomplete combinations before the application starts (AK-13.1)."""
     problems: list[str] = []
@@ -143,6 +154,8 @@ def check_startup(settings: Settings) -> None:
             "LLM_API_KEY": settings.llm_api_key.get_secret_value(),
         }
         problems += [f"{PREFIX}{name} fehlt" for name, value in required.items() if not value]
+        if settings.llm_api_base and not _keeps_the_key_private(settings.llm_api_base):
+            problems.append(f"{PREFIX}LLM_API_BASE muss mit https:// beginnen")
     public = settings.env in {Environment.STAGING, Environment.PRODUCTION}
     if public and not settings.rate_limit_secret.get_secret_value():
         problems.append("FUNDSTELLE_RATE_LIMIT_SECRET fehlt")

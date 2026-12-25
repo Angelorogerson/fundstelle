@@ -1,7 +1,8 @@
 """The OpenAPI file matches the service.
 
-Stand-in for T-A-12 as long as Schemathesis is not installed: arbitrary input never leads
-to a 500, and every answer has a status and a content type that the file documents.
+Quick part of T-A-12: arbitrary input never leads to a 500, and every answer has a status
+and a content type that the file documents. `tests/contract` does the same with Schemathesis,
+which has a dependency group and a CI job of its own.
 """
 
 import json
