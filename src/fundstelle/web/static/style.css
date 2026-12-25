@@ -415,18 +415,20 @@ summary h2 {
   color: inherit;
 }
 
-/* Below its button where the browser can do that, otherwise at the bottom of the screen. */
+/* At the bottom of the screen. On a large screen next to its button, where the browser can do
+   that; a small one often has too little space above and below the button. */
 .explanation[popover] {
   inset: auto 1rem 1rem auto;
 }
 
 @supports (position-area: block-end) {
-  .explanation[popover] {
-    position: absolute;
-    inset: auto;
-    margin: 0.25rem 1rem;
-    position-area: block-end;
-    position-try-fallbacks: flip-block;
+  @media (min-width: 48rem) and (min-height: 40rem) {
+    .explanation[popover] {
+      inset: auto;
+      margin: 0.25rem 1rem;
+      position-area: block-end;
+      position-try-fallbacks: flip-block;
+    }
   }
 }
 
@@ -526,9 +528,11 @@ summary h2 {
 
 /* Imprint, privacy notice, terms of use */
 
-.legal-page table {
-  display: block;
+.legal-page .table-box {
   overflow-x: auto;
+}
+
+.legal-page table {
   border-collapse: collapse;
 }
 

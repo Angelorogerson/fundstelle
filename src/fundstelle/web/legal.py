@@ -25,6 +25,8 @@ _PLACEHOLDER = re.compile(r"`<([^<>`]+)>`")
 _BOLD_LINE = re.compile(r"^\*\*(.+)\*\*$", re.MULTILINE)
 # Without raw HTML, so that a text cannot bring its own scripts or styles.
 _MARKDOWN = MarkdownIt("commonmark", {"html": False}).enable("table")
+# A wide table scrolls sideways. The keyboard can do that only if the box takes the focus.
+_TABLE_BOX = '<div class="table-box" role="group" aria-label="Tabelle" tabindex="0"><table>'
 
 
 @dataclass(frozen=True)
@@ -51,7 +53,9 @@ def legal_page(name: str, settings: Settings) -> LegalPage:
     lines = [f"## {title}", sections[0]]
     for heading, body in zip(sections[1::2], sections[2::2], strict=True):
         lines += [f"### {heading}", body]
-    return LegalPage(_MARKDOWN.render("\n\n".join(lines)), is_draft, placeholders)
+    html = _MARKDOWN.render("\n\n".join(lines))
+    html = html.replace("<table>", _TABLE_BOX).replace("</table>", "</table></div>")
+    return LegalPage(html, is_draft, placeholders)
 
 
 def check_legal_pages(settings: Settings) -> None:
