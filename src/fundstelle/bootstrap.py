@@ -46,10 +46,28 @@ from fundstelle.services.search import SearchService
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
+_CONNECT_TIMEOUT_S = 10
+
 
 def _engine(settings: Settings) -> Engine:
-    # Connections are opened on first use, so a dry run works without a database.
-    return create_engine(settings.database_url.get_secret_value())
+    return _shared_engine(settings.database_url.get_secret_value())
+
+
+@lru_cache(maxsize=1)
+def _shared_engine(database_url: str) -> Engine:
+    """One pool for all adapters. Connections are opened on first use."""
+    return create_engine(
+        database_url,
+        # The text of a database error would quote the question.
+        hide_parameters=True,
+        # The free database falls asleep and drops its connections.
+        pool_pre_ping=True,
+        connect_args={
+            "connect_timeout": _CONNECT_TIMEOUT_S,
+            # Prepared statements fail behind a transaction pooler and after a migration.
+            "prepare_threshold": None,
+        },
+    )
 
 
 def build_repository(settings: Settings) -> DocumentRepository:
