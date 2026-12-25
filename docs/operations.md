@@ -37,7 +37,7 @@ Normale Werte im Betrieb:
 | Variable | Wert |
 |---|---|
 | `FUNDSTELLE_ENV` | `production` |
-| `FUNDSTELLE_DATABASE_URL` | Neon, beginnt mit `postgresql+psycopg://`, endet mit `sslmode=require` |
+| `FUNDSTELLE_DATABASE_URL` | Neon mit der Rolle `fundstelle_app`, beginnt mit `postgresql+psycopg://`, endet mit `sslmode=require` |
 | `FUNDSTELLE_LLM_MODE` | `replay` |
 | `FUNDSTELLE_LLM_FALLBACK_MODE` | `openai_compat` |
 | `FUNDSTELLE_LLM_API_BASE`, `FUNDSTELLE_LLM_API_MODEL`, `FUNDSTELLE_LLM_API_KEY` | Zugang zu Cloudflare Workers AI |
@@ -104,13 +104,13 @@ Wurde die Datenbank erst in den letzten 6 Stunden beschädigt, zuerst in der [Ne
 Vorbereitung:
 
 - Ein eigener Rechner mit dem Repository auf dem Stand des laufenden Releases. Render bietet im kostenlosen Tarif keine Shell.
-- Eine Datei `.env.production` im Hauptordner mit `FUNDSTELLE_DATABASE_URL` und `FUNDSTELLE_EMBEDDING_BACKEND=onnx`. Git ignoriert sie. Ohne `--env-file .env.production` arbeiten alle Befehle mit der lokalen Datenbank. Eine in der Shell gesetzte Variable gleichen Namens hat Vorrang.
+- Eine Datei `.env.production` im Hauptordner mit `FUNDSTELLE_DATABASE_URL` (Eigentümerrolle), `FUNDSTELLE_APP_ROLE_PASSWORD` und `FUNDSTELLE_EMBEDDING_BACKEND=onnx`. Git ignoriert sie. Ohne `--env-file .env.production` arbeiten alle Befehle mit der lokalen Datenbank. Eine in der Shell gesetzte Variable gleichen Namens hat Vorrang.
 - Ist die alte Datenbank noch lesbar: Meldungen mit `reports list --all` ansehen und notieren.
 
 Schritte:
 
 1. In Neon ein neues Projekt in der Region Frankfurt anlegen. Die Region lässt sich später nicht ändern.
-2. Verbindungszeichenkette in `.env.production` eintragen. Der Anfang muss `postgresql+psycopg://` lauten, Neon zeigt `postgresql://`.
+2. Verbindungszeichenkette der Eigentümerrolle in `.env.production` eintragen. Der Anfang muss `postgresql+psycopg://` lauten, Neon zeigt `postgresql://`.
 3. Datenbank füllen. Das Skript legt die Tabellen an, liest die Ordnung ein, berechnet die Vektoren und vergleicht alle Abschnitte mit dem Stand im Repository:
 
 ```
@@ -119,7 +119,13 @@ uv run --env-file .env.production python tools/rebuild_db.py
 
 Eine Datenbank mit Inhalt lehnt es ab.
 
-4. Kontrolle:
+4. Rolle des Dienstes einrichten (Abschnitt Getrennte Rollen):
+
+```
+uv run --env-file .env.production fundstelle db app-role
+```
+
+5. Kontrolle:
 
 ```
 uv run --env-file .env.production fundstelle documents
@@ -128,11 +134,39 @@ uv run --env-file .env.production fundstelle search "Wie oft darf ich eine Prüf
 
 `documents` muss `rpo-2026` mit 138 Abschnitten als aktiv zeigen, `search` muss Treffer liefern.
 
-5. `FUNDSTELLE_DATABASE_URL` in Render ersetzen, "Save and deploy".
-6. `/ready`, eine Beispielfrage und eine eigene Frage prüfen.
-7. Erst wenn Schritt 6 gelungen ist, das alte Neon-Projekt löschen. Es enthält noch das Protokoll. Das Löschen ist endgültig.
+6. `FUNDSTELLE_DATABASE_URL` in Render ersetzen, und zwar durch die Zeichenkette von `fundstelle_app`. "Save and deploy".
+7. `/ready`, eine Beispielfrage und eine eigene Frage prüfen.
+8. Das GitHub Secret `MIGRATE_DATABASE_URL` durch die neue Zeichenkette der Eigentümerrolle ersetzen.
+9. Erst wenn Schritt 7 gelungen ist, das alte Neon-Projekt löschen. Es enthält noch das Protokoll. Das Löschen ist endgültig.
 
-Getrennte Rollen: Vorgesehen ist, dass der Dienst sich mit der eingeschränkten Rolle `fundstelle_app` verbindet und nur Migrationen und Einlesen die Eigentümerrolle nutzen (AP-7.9). Sobald das gebaut ist, gehört in Schritt 5 die Zeichenkette von `fundstelle_app`.
+**Getrennte Rollen**
+
+Zwei Rollen greifen auf die Datenbank zu:
+
+| Rolle | Wer sie nutzt | Wo die Zeichenkette steht |
+|---|---|---|
+| Eigentümerrolle, bei Neon meist `neondb_owner` | Migrationen und alle Befehle von Hand | `.env.production` und GitHub Secret `MIGRATE_DATABASE_URL` |
+| `fundstelle_app` | nur der laufende Dienst | `FUNDSTELLE_DATABASE_URL` in Render |
+
+`fundstelle_app` liest Dokumente, Abschnitte und Vektoren. Schreiben darf sie nur in Protokoll, Meldungen und Zähler. Sie kann keine Tabellen anlegen und keine Ordnung ändern. Befehle wie `ingest`, `index` oder `documents activate` scheitern mit ihr.
+
+Einrichten:
+
+1. Ein Passwort erzeugen und in `.env.production` als `FUNDSTELLE_APP_ROLE_PASSWORD` eintragen. Es braucht mindestens 24 Zeichen, nur Buchstaben, Ziffern, `-` und `_`:
+
+```
+uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+2. `uv run --env-file .env.production fundstelle db app-role` ausführen. Die Tabellen müssen schon da sein.
+3. In der Zeichenkette der Eigentümerrolle Name und Passwort durch `fundstelle_app` und das neue Passwort ersetzen. Das Ergebnis gehört in `FUNDSTELLE_DATABASE_URL` bei Render. Das Passwort selbst braucht Render nicht als eigene Variable.
+
+Zu beachten:
+
+- Die Rolle nie in der Neon-Konsole anlegen. Dort bekommt sie fast alle Rechte ([Neon, Rollen](https://neon.com/docs/manage/roles), geprüft am 25.12.2026). Der Befehl erkennt das und bricht ab. Dann die Rolle in der Konsole löschen und den Befehl wiederholen.
+- Neue Tabellen: `fundstelle db upgrade` setzt die Rechte nach den Migrationen neu, also auch bei jedem Release.
+- Neues Passwort: eintragen, Schritt 2 und 3 wiederholen. Bis Render neu gestartet ist, kann der Dienst keine neue Verbindung öffnen.
+- Staging braucht ein eigenes Passwort. Nach dem Anlegen des Neon-Branch dort `fundstelle db app-role` mit einem anderen Wert ausführen.
 
 **Einmal einrichten**
 
@@ -142,7 +176,7 @@ Vor dem ersten Release. Alles davon braucht deine eigenen Konten:
 2. In dieser Umgebung zwei Secrets setzen:
    - `MIGRATE_DATABASE_URL`: Zeichenkette der Eigentümerrolle bei Neon, Anfang `postgresql+psycopg://`
    - `RENDER_DEPLOY_HOOK`: Adresse aus Render, "Settings", "Deploy Hook"
-3. Bei Render einen Dienst aus einem vorhandenen Image anlegen ("Existing Image", `ghcr.io/angelorogerson/fundstelle`), kostenloser Tarif, Region Frankfurt. So läuft genau das geprüfte Image. Das Image entsteht mit dem ersten Tag.
+3. Bei Render einen Dienst aus einem vorhandenen Image anlegen ("Existing Image", `ghcr.io/angelorogerson/fundstelle`), kostenloser Tarif, Region Frankfurt. So läuft genau das geprüfte Image. Das Image entsteht mit dem ersten Tag. Als `FUNDSTELLE_DATABASE_URL` die Zeichenkette von `fundstelle_app` eintragen, nicht die der Eigentümerrolle (Abschnitt Getrennte Rollen).
 4. Das Paket `fundstelle` bei GitHub öffentlich schalten, sonst kann Render es nicht laden.
 5. "Settings", "Pages": Branch `gh-pages` wählen, sobald das erste Release ihn angelegt hat.
 6. Die Repository-Variable `PUBLIC_URL` auf die Adresse des Dienstes setzen. Ohne sie werden Auslieferung und Überwachung übersprungen.
@@ -161,7 +195,8 @@ Zuerst widerrufen, dann aufräumen:
 | Schlüssel | Wo erneuern |
 |---|---|
 | Token von Cloudflare | Cloudflare-Dashboard, altes Token löschen, neues nur mit Recht für Workers AI |
-| Passwort der Datenbank | Neon-Konsole, Passwort der Rolle zurücksetzen |
+| Passwort von `fundstelle_app` | neues Passwort in `.env.production`, `fundstelle db app-role` ausführen |
+| Passwort der Eigentümerrolle | Neon-Konsole, Passwort der Rolle zurücksetzen, danach `.env.production` und das GitHub Secret `MIGRATE_DATABASE_URL` ersetzen |
 | Deploy-Hook | Render, "Settings", "Regenerate hook", danach das GitHub Secret `RENDER_DEPLOY_HOOK` ersetzen |
 | `FUNDSTELLE_RATE_LIMIT_SECRET` | neuen Zufallswert setzen, die Zähler beginnen neu |
 
@@ -216,6 +251,10 @@ Fällt ein Tarif weg:
 - Tarifseiten ansehen und das Prüfdatum in diesem Dokument ändern.
 
 Das Protokoll wird bei jedem Start auf 30 Tage gekürzt. Von Hand: `uv run --env-file .env.production fundstelle log prune`.
+
+Die Zähler für das Limit je Minute braucht der Dienst nur wenige Minuten. Die erste Frage oder Suche einer neuen Minute löscht die alten. Schläft der Dienst, erledigt das spätestens die tägliche Frage von `monitor.yml`. Ist `monitor` abgeschaltet und fragt niemand, bleiben die letzten Zähler liegen; dann `log prune` ausführen, der Befehl löscht sie mit.
+
+Fällt die Datenbank aus oder nimmt sie keine Schreibvorgänge an, zählt der Dienst bis zur nächsten Minute im Arbeitsspeicher weiter. Das Limit gilt also trotzdem. Im Log steht dann `rate_counter_failed`.
 
 **Jedes Semester, zu Beginn der Vorlesungszeit, vier bis sechs Stunden (Schätzung)**
 
