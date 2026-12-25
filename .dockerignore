@@ -1,0 +1,17 @@
+# Only what the image needs. Everything else, above all .env files, never reaches the build.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!alembic.ini
+!src
+!migrations
+!prompts
+!data
+!tools/fetch_model.py
+!docs/licenses.md
+
+# Only for measuring
+data/gold
+**/__pycache__
