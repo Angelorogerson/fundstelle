@@ -3,6 +3,7 @@
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Engine, create_engine
 
@@ -11,16 +12,34 @@ from fundstelle.adapters.db.repository import SqlDocumentRepository
 from fundstelle.adapters.db.vector import SqlEmbeddingRepository, SqlVectorSearch
 from fundstelle.adapters.embedding.fake import FakeEmbedder
 from fundstelle.adapters.embedding.memory import MemoryVectorSearch
+from fundstelle.adapters.llm.fake import FakeLanguageModel
 from fundstelle.adapters.pdf.pypdf_reader import PypdfReader
-from fundstelle.config import EmbeddingBackend, LexicalMatch, Settings
+from fundstelle.adapters.system.null import NullQueryLog
+from fundstelle.config import (
+    ConfigurationError,
+    EmbeddingBackend,
+    LexicalMatch,
+    LlmMode,
+    Settings,
+    check_startup,
+    load_settings,
+)
 from fundstelle.domain.fusion import FusionWeights
 from fundstelle.domain.models import Section
+from fundstelle.ports.content import ContentCatalog
 from fundstelle.ports.embedding import Embedder, EmbeddingRepository
+from fundstelle.ports.llm import LanguageModel
+from fundstelle.ports.logging import QueryLog
 from fundstelle.ports.repositories import DocumentRepository
 from fundstelle.ports.search import LexicalSearch, VectorSearch
+from fundstelle.services.ask import AskService
+from fundstelle.services.container import Services
 from fundstelle.services.index import IndexService
 from fundstelle.services.ingest import IngestService
 from fundstelle.services.search import SearchService
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
 
 
 def _engine(settings: Settings) -> Engine:
@@ -94,3 +113,50 @@ def _search_service(
             settings.rrf_k, settings.rrf_weight_lexical, settings.rrf_weight_vector
         ),
     )
+
+
+def build_language_model(settings: Settings) -> LanguageModel:
+    if settings.llm_mode is LlmMode.FAKE:
+        return FakeLanguageModel()
+    raise ConfigurationError(f"FUNDSTELLE_LLM_MODE={settings.llm_mode} ist noch nicht verfügbar")
+
+
+def build_catalog(settings: Settings) -> ContentCatalog:
+    raise NotImplementedError
+
+
+def build_query_log(settings: Settings) -> QueryLog:
+    return NullQueryLog()
+
+
+def build_ask_service(
+    settings: Settings, *, language_model: LanguageModel | None = None
+) -> AskService:
+    """`language_model` replaces the configured one, for recording and evaluation."""
+    raise NotImplementedError
+
+
+def build_services(settings: Settings) -> Services:
+    return Services(
+        settings=settings,
+        ask=build_ask_service(settings),
+        search=build_search_service(settings),
+        documents=build_repository(settings),
+        embeddings=build_embedding_repository(settings),
+        embedder=build_embedder(settings),
+        catalog=build_catalog(settings),
+        query_log=build_query_log(settings),
+    )
+
+
+def build_app(settings: Settings | None = None) -> "FastAPI":
+    """The whole web application; target of `uvicorn --factory`."""
+    # Imported here, because commands of the operator need neither FastAPI nor templates.
+    from fundstelle.api.app import create_app
+    from fundstelle.web.routes import install
+
+    settings = settings or load_settings()
+    check_startup(settings)
+    app = create_app(build_services(settings))
+    install(app)
+    return app
