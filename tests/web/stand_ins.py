@@ -212,6 +212,9 @@ class StandInDocuments:
         stored = [StoredDocument(RPO, True, 2), StoredDocument(OLD_RPO, False, 1)]
         return [document for document in stored if document.is_active or include_inactive]
 
+    def sections_of(self, doc_key: str) -> list[Section]:
+        return [found for found in SECTIONS if found.section_id.startswith(f"{doc_key}:")]
+
     def get_sections(self, section_ids: Sequence[str]) -> list[Section]:
         found = {section.section_id: section for section in SECTIONS}
         return [found[key] for key in section_ids if key in found]

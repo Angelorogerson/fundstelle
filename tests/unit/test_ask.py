@@ -87,6 +87,9 @@ class Documents:
     def list_documents(self, *, include_inactive: bool) -> list[StoredDocument]:
         return [StoredDocument(DOCUMENT, True, len(self.sections))]
 
+    def sections_of(self, doc_key: str) -> list[Section]:
+        return list(self.sections.values())
+
 
 class Search:
     def __init__(self, clock: Clock, hits: Sequence[SearchHit]) -> None:
@@ -125,7 +128,13 @@ class Catalog:
                 section_paths=("rpo:§23",),
                 contact_keys=("exam_office",),
             ),
-            Topic("cheating", "Täuschung", high_stakes=True, section_paths=("rpo:§26",)),
+            Topic(
+                "cheating",
+                "Täuschung",
+                high_stakes=True,
+                section_paths=("rpo:§26",),
+                examples=("Ich wurde mit einem Spickzettel erwischt.",),
+            ),
         )
 
     def high_stakes_triggers(self) -> Sequence[str]:
@@ -464,6 +473,29 @@ def test_given_topic_wins() -> None:  # T-U-64
     assert [n.type for n in answer.notices] == [NoticeType.HIGH_STAKES, NoticeType.APPLIES_TO]
 
 
+def test_sections_of_the_topic_lead_the_context() -> None:  # FR-SU-08
+    setup = Setup(VALID)
+    setup.ask(topic="cheating")
+    first = setup.model.requests[0].context_section_ids[:3]
+    assert first
+    assert all(section_id.startswith("rpo-2026:§26") for section_id in first)
+
+
+def test_a_known_topic_is_enough_to_ask_the_model() -> None:  # FR-SU-08, FR-EN-01
+    strict = Thresholds(2, 2)
+    assert Setup(VALID, thresholds=strict).ask().status is AnswerStatus.ABSTAINED
+    assert Setup(VALID, thresholds=strict).ask(topic="cheating").status is AnswerStatus.ANSWERED
+
+
+def test_a_typed_example_gets_the_context_of_a_clicked_one() -> None:  # FR-SU-08
+    clicked, typed = Setup(VALID), Setup(VALID)
+    question = "Ich wurde mit einem Spickzettel erwischt."
+    clicked.ask(question, topic="cheating")
+    typed.ask("ich wurde mit  einem Spickzettel erwischt")
+    first, second = clicked.model.requests[0], typed.model.requests[0]
+    assert first.context_section_ids == second.context_section_ids
+
+
 @pytest.mark.parametrize("result", [VALID, DECLINED, ModelTimeoutError("x")])
 def test_advice_in_every_status(result: str | Exception) -> None:  # T-U-65
     answer = Setup(result).ask("Das war mein letzter  Versuch!")
@@ -604,7 +636,7 @@ def test_command_shows_answer_and_evidence(monkeypatch: pytest.MonkeyPatch) -> N
     code, shown = run_command(monkeypatch, result, QUESTION, "--topic", "cheating")
     assert code == 0
     assert "- Frist: Innerhalb eines Monats. [1]" in shown
-    assert "[1] RPO, § 23 Abs. 1 (Fassung vom 14.07.2026) | rpo-2026:§23.1" in shown
+    assert "[1] RPO, § 26 Abs. 1 (Fassung vom 14.07.2026) | rpo-2026:§26.1" in shown
     assert "Ohne gültigen Beleg entfernte Aussagen: 1" in shown
     assert "Hier geht es um viel." in shown
     assert "Beratung, Zentrale, https://example.org/b, gepflegt am 15.01.2027" in shown
