@@ -13,10 +13,14 @@ from fundstelle.adapters.content.yaml_catalog import YamlCatalog
 from fundstelle.adapters.db.lexical import SqlLexicalSearch, temporary_search
 from fundstelle.adapters.db.query_log import SqlQueryLog
 from fundstelle.adapters.db.repository import SqlDocumentRepository
+from fundstelle.adapters.db.usage import SqlUsageCounter
 from fundstelle.adapters.db.vector import SqlEmbeddingRepository, SqlVectorSearch
 from fundstelle.adapters.embedding.fake import FakeEmbedder
 from fundstelle.adapters.embedding.memory import MemoryVectorSearch
 from fundstelle.adapters.llm.fake import FakeLanguageModel
+from fundstelle.adapters.llm.ollama import OllamaLanguageModel
+from fundstelle.adapters.llm.openai_compat import OpenAiCompatibleLanguageModel
+from fundstelle.adapters.llm.replay import ReplayLanguageModel
 from fundstelle.adapters.pdf.pypdf_reader import PypdfReader
 from fundstelle.adapters.system.clock import SystemClock
 from fundstelle.config import (
@@ -41,6 +45,7 @@ from fundstelle.services.ask import AskService
 from fundstelle.services.container import Services
 from fundstelle.services.index import IndexService
 from fundstelle.services.ingest import IngestService
+from fundstelle.services.recording import CapturingLanguageModel, RecordingService
 from fundstelle.services.search import SearchService
 
 if TYPE_CHECKING:
@@ -139,9 +144,13 @@ def _search_service(
 
 
 def build_language_model(settings: Settings) -> LanguageModel:
-    if settings.llm_mode is LlmMode.FAKE:
-        return FakeLanguageModel()
-    raise ConfigurationError(f"FUNDSTELLE_LLM_MODE={settings.llm_mode} ist noch nicht verfügbar")
+    check_startup(settings)
+    if settings.llm_mode is not LlmMode.REPLAY:
+        return _live_model(settings, settings.llm_mode)
+    fallback = settings.llm_fallback_mode
+    return ReplayLanguageModel(
+        settings.replay_file, None if fallback is None else _live_model(settings, fallback)
+    )
 
 
 def build_catalog(settings: Settings) -> ContentCatalog:
@@ -234,3 +243,35 @@ def _blocked_paths(value: str) -> tuple[str, ...]:
 def prune_query_log(settings: Settings, days: int) -> int:
     """Delete entries of the query log older than `days`; return their number."""
     return SqlQueryLog(_engine(settings)).prune(days)
+
+
+def _live_model(settings: Settings, mode: LlmMode) -> LanguageModel:
+    """Any mode but replay, which `check_startup` rejects as a fallback."""
+    if mode is LlmMode.OLLAMA:
+        return OllamaLanguageModel(
+            settings.ollama_url,
+            settings.ollama_model,
+            timeout_s=settings.llm_timeout_s,
+            clock=SystemClock(),
+        )
+    if mode is LlmMode.OPENAI_COMPAT:
+        return OpenAiCompatibleLanguageModel(
+            settings.llm_api_base,
+            settings.llm_api_model,
+            settings.llm_api_key,
+            timeout_s=settings.llm_timeout_s,
+            daily_limit=settings.llm_daily_limit,
+            usage=SqlUsageCounter(_engine(settings)),
+            clock=SystemClock(),
+        )
+    return FakeLanguageModel()
+
+
+def build_recording_service(settings: Settings, out: Path) -> RecordingService:
+    if settings.llm_mode is LlmMode.REPLAY:
+        raise ConfigurationError(
+            "Aufzeichnen braucht ein Sprachmodell, FUNDSTELLE_LLM_MODE=replay hat keines"
+        )
+    model = CapturingLanguageModel(build_language_model(settings))
+    ask = build_ask_service(settings, language_model=model)
+    return RecordingService(ask.ask, model, SystemClock(), out)
