@@ -31,6 +31,17 @@
 - Recall@5 steigt von 0,56 auf 0,84, bei Fragen in Alltagssprache von 0,15 auf 0,69. Das Ziel von 0,80 gilt für den Testteil und ist damit noch nicht belegt.
 - Zahlen, Fehleranalyse und eine verworfene Verbesserung: [Bericht](eval/2026-12-24_hybrid_dev.md). Modellwahl: [ADR-0005](adr/0005-embedding-model.md).
 
+**Enthaltung vor dem Sprachmodell (25.12.2026, `dev`)**
+
+- Die Suchsignale trennen beantwortbare und nicht beantwortbare Fragen schlecht. Mit den gewählten Schwellen enthält sich das System bei 2 von 14 nicht beantwortbaren Fragen und bei keiner beantwortbaren ([ADR-0008](adr/0008-abstention-thresholds.md)).
+- Schwellen neu bestimmen: `fundstelle eval calibrate --split dev`.
+
+**Antworten**
+
+- `fundstelle eval run --with-answers --repeats 3` misst Kernaussagen, Belege, richtige Enthaltung und falsche Antworten. Bisher lief das nur mit Attrappen, es gibt also noch keine Zahlen zur Antwortqualität.
+- `eval sample` zieht 40 Antworten für die Bewertung von Hand, `eval judge` lässt ein zweites Modell bewerten. Dessen Urteil zählt nur, wenn es genug mit der Bewertung von Hand übereinstimmt (Cohens Kappa mindestens 0,6).
+- `eval report --format html` schreibt einen Bericht als einzelne Datei.
+
 **Qualitätsschranke**
 
 - `retrieval-gate` misst jeden Pull Request und vergleicht mit `eval/baseline.json`. Mehr als 0,02 darunter bedeutet Fehlschlag.

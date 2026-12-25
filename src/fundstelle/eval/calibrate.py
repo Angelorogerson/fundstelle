@@ -35,13 +35,15 @@ def search_grid(observations: Sequence[Observation]) -> list[GridPoint]:
     return grid
 
 
-def recommend(grid: Sequence[GridPoint], answerable: int) -> GridPoint:
-    """Most correct abstentions among the pairs that reject at most 5 % of the answerable ones.
+def recommend(
+    grid: Sequence[GridPoint], answerable: int, max_wrong_share: float = MAX_WRONG_SHARE
+) -> GridPoint:
+    """Most correct abstentions among the pairs that reject few of the answerable questions.
 
     A pair always qualifies: with `min_lex` 0 nothing is rejected. A tie goes to the lower
     `min_cos`, then to the lower `min_lex`.
     """
-    allowed = [point for point in grid if point.wrong <= MAX_WRONG_SHARE * answerable]
+    allowed = [point for point in grid if point.wrong <= max_wrong_share * answerable]
     return min(
         allowed,
         key=lambda point: (-point.correct, point.thresholds.min_cos, point.thresholds.min_lex),
@@ -86,6 +88,18 @@ def format_calibration(observations: Sequence[Observation]) -> str:
             f" FUNDSTELLE_ABSTAIN_MIN_LEX={best.thresholds.min_lex}",
             f"Richtig enthalten: {best.correct} von {unanswerable},"
             f" falsch enthalten: {best.wrong} von {answerable}",
+        ]
+    if best.wrong:
+        rejected = [
+            o.question_id
+            for o in observations
+            if o.answerable and should_abstain(o.signals, best.thresholds)
+        ]
+        safe = recommend(grid, answerable, max_wrong_share=0)
+        lines += [
+            f"Falsch enthalten bei: {', '.join(rejected)}",
+            f"Ohne falsche Enthaltung: {safe.thresholds.min_cos} und {safe.thresholds.min_lex},"
+            f" richtig enthalten: {safe.correct} von {unanswerable}",
         ]
     return "\n".join(lines)
 

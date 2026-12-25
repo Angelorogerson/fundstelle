@@ -65,8 +65,9 @@ class Settings(BaseSettings):
     rrf_weight_vector: float = Field(default=1.0, ge=0)
     context_n: int = Field(default=6, gt=0)
     context_max_chars: int = Field(default=6000, gt=0)
-    abstain_min_cos: float = 0.0
-    abstain_min_lex: float = 0.0
+    # Measured with the default embedding model only (ADR-0008)
+    abstain_min_cos: float = 0.88
+    abstain_min_lex: float = 0.01
 
     llm_mode: LlmMode = LlmMode.OLLAMA
     llm_fallback_mode: LlmMode | None = None
