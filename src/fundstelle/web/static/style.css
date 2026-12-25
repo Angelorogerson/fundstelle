@@ -404,7 +404,8 @@ summary h2 {
   color: inherit;
 }
 
-/* Below its button where the browser can do that, otherwise at the bottom of the screen. */
+/* Below or above its button where the browser can do that and one side has enough space,
+   otherwise at the bottom of the screen. */
 .explanation[popover] {
   inset: auto 1rem 1rem auto;
 }
@@ -414,7 +415,13 @@ summary h2 {
     inset: auto;
     margin: 0.25rem 1rem;
     position-area: block-end;
-    position-try-fallbacks: flip-block;
+    position-try-fallbacks: flip-block, --bottom-of-screen;
+  }
+
+  @position-try --bottom-of-screen {
+    position-area: none;
+    inset: auto 1rem 0.25rem auto;
+    margin: 0;
   }
 }
 
