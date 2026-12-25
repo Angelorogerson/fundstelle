@@ -28,7 +28,7 @@
 <h3>Fundstellen</h3>
 <ol class="sections">
   {% for citation in view.answer.citations %}
-  <li><span aria-hidden="true">[{{ loop.index }}]</span> {{ ui.citation_link(citation) }}</li>
+  <li class="numbered"><span aria-hidden="true">[{{ loop.index }}]</span> <div>{{ ui.citation_link(citation) }}</div></li>
   {% endfor %}
 </ol>
 {% for notice in view.validity %}

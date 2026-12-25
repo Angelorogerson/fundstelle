@@ -4,20 +4,25 @@ Fundstelle beantwortet Fragen zu Prüfungsordnungen – mit Beleg oder gar nicht
 
 [![ci](https://github.com/Angelorogerson/fundstelle/actions/workflows/ci.yml/badge.svg)](https://github.com/Angelorogerson/fundstelle/actions/workflows/ci.yml)
 
-*English summary:* Fundstelle will answer questions about German university examination regulations and cite the exact section for every statement. If the regulations do not support an answer, it abstains. Status: early development, no usable release yet.
+*English summary:* Fundstelle answers questions about German university examination regulations and cites the exact section for every statement. If the regulations do not support an answer, it abstains. The application runs locally and in a container; there is no public service yet, and the quality of the answers has not been measured with a real language model.
 
 **Stand**
 
-- Vorhanden: Einlesen einer Ordnung als PDF in Abschnitte mit stabilen Kennungen, mit Prüfbericht.
-- Vorhanden: Volltextsuche, 110 Goldfragen (Entwurf, noch nicht von einem Menschen bestätigt) und Messung der Suche.
-- Vorhanden: hybride Suche aus Volltext und Vektoren. Recall@5 beträgt 0,84 auf dem Entwicklungsteil (vorläufig).
-- Noch nicht vorhanden: Antworten, Oberfläche. Es gibt noch keinen öffentlichen Dienst.
+- Vorhanden: Einlesen der Ordnung, hybride Suche, Antworten mit Beleg, Oberfläche, API, Container-Image, Meldungen zu Antworten, Limits, Fehlerberichte ohne Fragetext und Wochenübersicht.
+- Gemessen: Die Suche findet auf dem Entwicklungsteil im Mittel 84 Prozent der richtigen Abschnitte unter den ersten fünf (Recall@5 0,84). Das ist vorläufig, denn die 110 Goldfragen hat noch kein Mensch bestätigt.
+- Noch nicht gemessen: wie gut die Antworten sind. Bisher liefen sie nur mit einer Attrappe statt eines Sprachmodells.
+- Es gibt noch keinen öffentlichen Dienst.
 
-**Geplante Arbeitsweise**
+**So entsteht eine Antwort**
 
-- Die Ordnung wird nach Paragraf und Absatz gegliedert.
-- Jede Aussage braucht einen gültigen Beleg; ohne Beleg wird sie nicht angezeigt.
-- Reichen die gefundenen Stellen nicht, enthält sich das System.
+1. Die Ordnung ist nach Paragraf und Absatz gegliedert. Jeder Abschnitt hat eine feste Kennung.
+2. Volltextsuche und Vektorsuche suchen passende Abschnitte, ihre Ranglisten werden zusammengeführt.
+3. Ist die Suche zu schwach, enthält sich Fundstelle, ohne das Sprachmodell zu fragen.
+4. Sonst bekommt das Sprachmodell bis zu sechs Abschnitte und muss zu jeder Aussage deren Nummern nennen.
+5. Der Code prüft jede Aussage. Ohne gültigen Beleg wird sie entfernt. Bleibt keine übrig, enthält sich Fundstelle.
+6. Fällt das Sprachmodell aus, zeigt die Seite die gefundenen Abschnitte.
+
+Geprüft wird, dass ein Beleg existiert und dem Modell vorlag. Ob der Abschnitt die Aussage inhaltlich deckt, kann nur die Messung zeigen.
 
 **Entwicklung**
 
@@ -45,7 +50,15 @@ uv run fundstelle gold check
 uv run fundstelle eval run
 ```
 
-Aufbau und Regeln: [docs/architecture.md](docs/architecture.md). Messung und erste Ergebnisse: [docs/evaluation.md](docs/evaluation.md).
+Die ganze Anwendung starten, hier mit der Attrappe statt eines Sprachmodells. Sie gibt nur Sätze aus den gefundenen Abschnitten wieder:
+
+```
+FUNDSTELLE_LLM_MODE=fake uv run fundstelle serve
+```
+
+Danach [http://127.0.0.1:8000](http://127.0.0.1:8000) öffnen. Für echte Antworten [Ollama](https://ollama.com) installieren, ein Modell laden und `FUNDSTELLE_LLM_MODE=ollama` mit `FUNDSTELLE_OLLAMA_MODEL` setzen.
+
+Aufbau und Regeln: [docs/architecture.md](docs/architecture.md). Messung und erste Ergebnisse: [docs/evaluation.md](docs/evaluation.md). Entscheidungen: [docs/adr](docs/adr). Betrieb: [docs/operations.md](docs/operations.md). Lizenzen: [docs/licenses.md](docs/licenses.md).
 
 Prüfungen: `uv run ruff check .`, `uv run mypy`, `uv run lint-imports`, `uv run pytest`. Die Integrationstests laufen nur mit einer eigenen leeren Datenbank in `FUNDSTELLE_TEST_DATABASE_URL`; sie wird dabei verändert. Alle Einstellungen stehen in `.env.example`.
 
