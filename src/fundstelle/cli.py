@@ -20,6 +20,7 @@ from fundstelle.bootstrap import (
     build_index_service,
     build_ingest_service,
     build_recording_service,
+    build_reports,
     build_repository,
     build_search_service,
     prune_query_log,
@@ -40,6 +41,7 @@ from fundstelle.domain.errors import FundstelleError, UnknownDocumentError
 from fundstelle.domain.ingest_report import format_report
 from fundstelle.domain.models import Retriever
 from fundstelle.domain.questions import normalize_question
+from fundstelle.domain.reports import AnswerReport, ReportReason
 from fundstelle.eval.commands import GOLD_FILE, evaluation, gold, require_index
 from fundstelle.eval.gold import Split, load_gold
 from fundstelle.ports.repositories import SaveResult
@@ -395,11 +397,14 @@ def prune(
         typer.Option(min=1, help="Alter in Tagen; ohne Angabe die eingestellte Löschfrist."),
     ] = None,
 ) -> None:
-    """Alte Einträge des Protokolls löschen."""
+    """Alte Einträge des Protokolls und alte erledigte Meldungen löschen."""
     with expected_errors():
         settings = load_settings()
         count = prune_query_log(settings, days or settings.query_log_retention_days)
+        closed = build_reports(settings).prune(days or settings.query_log_retention_days)
     typer.echo(f"{count} Einträge gelöscht")
+    if closed:
+        typer.echo(f"{closed} erledigte Meldungen gelöscht")
 
 
 @app.command()
@@ -478,3 +483,62 @@ def _questions_to_record(path: Path) -> tuple[list[str], list[str]]:
         [question for key, question in unique.items() if key not in test_split],
         [question for key, question in unique.items() if key in test_split],
     )
+
+
+reports = typer.Typer(help="Meldungen zu Antworten ansehen und abschließen.", no_args_is_help=True)
+app.add_typer(reports, name="reports")
+
+_REASONS = {
+    ReportReason.WRONG: "falsch",
+    ReportReason.OUTDATED: "veraltet",
+    ReportReason.UNCLEAR: "unklar",
+    ReportReason.OTHER: "sonstiges",
+}
+_STATUS = {
+    AnswerStatus.ANSWERED: "Antwort",
+    AnswerStatus.ABSTAINED: "Enthaltung",
+    AnswerStatus.ERROR: "Fehler",
+}
+
+
+@reports.command("list")
+def list_reports(
+    show_all: Annotated[bool, typer.Option("--all", help="Auch erledigte Meldungen.")] = False,
+) -> None:
+    """Offene Meldungen anzeigen. Sie enthalten nie die Frage."""
+    with expected_errors():
+        found = build_reports(load_settings()).list_reports(include_closed=show_all)
+    if not found:
+        typer.echo("Keine Meldungen" if show_all else "Keine offenen Meldungen")
+    for report in found:
+        typer.echo(_format_report(report))
+
+
+@reports.command("close")
+def close_report(
+    number: Annotated[int, typer.Argument(min=1, help="Nummer aus 'reports list'.")],
+) -> None:
+    """Meldung als erledigt kennzeichnen."""
+    with expected_errors():
+        if not build_reports(load_settings()).close(number):
+            raise FundstelleError(f"Eine Meldung mit der Nummer {number} gibt es nicht")
+    typer.echo(f"Meldung {number} ist erledigt")
+
+
+def _format_report(report: AnswerReport) -> str:
+    parts = [
+        str(report.id),
+        _utc(report.created_at),
+        _REASONS[report.reason],
+        _STATUS[report.answer_status],
+        ", ".join(report.section_ids) or "keine Abschnitte",
+        report.model or "kein Modell",
+        report.prompt_version or "kein Prompt",
+        f"Anfrage {report.request_id}",
+        "offen" if report.resolved_at is None else f"erledigt am {_utc(report.resolved_at)}",
+    ]
+    return " | ".join(parts)
+
+
+def _utc(moment: datetime) -> str:
+    return f"{moment.astimezone(UTC):%d.%m.%Y %H:%M} UTC"
