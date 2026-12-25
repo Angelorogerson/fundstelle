@@ -521,9 +521,11 @@ summary h2 {
 
 /* Imprint, privacy notice, terms of use */
 
-.legal-page table {
-  display: block;
+.legal-page .table-box {
   overflow-x: auto;
+}
+
+.legal-page table {
   border-collapse: collapse;
 }
 
