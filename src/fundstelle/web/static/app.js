@@ -49,3 +49,19 @@
     }
   });
 })();
+
+// A report is sent like a question, but the answer has to stay visible meanwhile. So these
+// events stop here, before they reach the listeners above.
+(() => {
+  for (const name of ["htmx:beforeSend", "htmx:afterRequest"]) {
+    document.addEventListener(
+      name,
+      (event) => {
+        if (event.detail.requestConfig.path !== "/reports") return;
+        event.stopPropagation();
+        if (name === "htmx:beforeSend") document.getElementById("unreachable").hidden = true;
+      },
+      true,
+    );
+  }
+})();

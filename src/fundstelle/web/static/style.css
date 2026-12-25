@@ -491,3 +491,24 @@ summary h2 {
   flex-wrap: wrap;
   gap: 0 1.5rem;
 }
+
+/* Report an answer */
+
+.report {
+  margin-top: 1rem;
+}
+
+.report fieldset {
+  margin: 0;
+}
+
+.report legend {
+  padding: 0;
+}
+
+.report-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}

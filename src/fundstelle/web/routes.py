@@ -1,8 +1,9 @@
 """Pages and fragments (09).
 
 Paths: `GET /`, `POST /ask` (form fields `question` and optionally `topic`; a fragment
-for HTMX, a whole page without JavaScript), `GET /search`, `GET /sections/{section_id}`
-and static files below `/static`. The contract with the API is in `api.app`.
+for HTMX, a whole page without JavaScript), `POST /reports` (form fields `request_id` and
+`reason`, answered in the same way), `GET /search`, `GET /sections/{section_id}` and static
+files below `/static`. The contract with the API is in `api.app`.
 """
 
 from typing import Annotated, cast
@@ -10,10 +11,12 @@ from typing import Annotated, cast
 from fastapi import APIRouter, FastAPI, Form, Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict
 
 from fundstelle.config import Environment
 from fundstelle.domain.errors import InvalidQuestionError, UnknownTopicError
 from fundstelle.domain.models import Retriever, StoredDocument
+from fundstelle.domain.reports import ReportReason
 from fundstelle.services.container import Services
 from fundstelle.web.templating import STATIC, render
 from fundstelle.web.views import (
@@ -78,9 +81,36 @@ def ask(
             200,
             **_controls(services, question, topics_open=False),
             view=view,
+            request_id=_request_id(request),
             examples=services.catalog.examples(),
         )
     return _ask_page(request, question, view=view)
+
+
+class ReportForm(BaseModel):
+    """More fields are refused, so that nobody sends text by accident (08, section 8a)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    request_id: str
+    reason: ReportReason
+
+
+@router.post("/reports")
+def report(request: Request, form: Annotated[ReportForm, Form()]) -> Response:
+    """Report an answer (US-23)."""
+    services = _services(request)
+    if not _is_storable(form.request_id) or not services.reports.add(form.request_id, form.reason):
+        return html_error(
+            request,
+            404,
+            "Meldung nicht möglich",
+            "Diese Antwort ist nicht mehr bekannt. Bitte stelle die Frage noch einmal und"
+            " melde die neue Antwort.",
+        )
+    if _is_htmx(request):
+        return _html("report_fragment.html")
+    return _html("report.html", documents=_active(_documents(services)))
 
 
 @router.get("/search")
@@ -158,6 +188,7 @@ def _ask_page(
         422 if error else 200,
         **_controls(services, question, error=error, topics_open=view is None),
         view=view,
+        request_id=_request_id(request),
         examples=services.catalog.examples(),
         documents=_active(_documents(services)),
         may_sleep=services.settings.env in {Environment.STAGING, Environment.PRODUCTION},
