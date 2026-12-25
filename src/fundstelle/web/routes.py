@@ -65,6 +65,12 @@ def ask(
         return _rejected(
             request, question, "Diese Lebenslage gibt es nicht. Bitte sende die Frage noch einmal."
         )
+    _add_to_log(
+        request,
+        answer_status=answer.status,
+        abstain_reason=answer.abstain_reason,
+        error_code=answer.error_code,
+    )
     view = answer_view(answer, services.catalog.terms())
     if _is_htmx(request):
         return _html(
@@ -200,6 +206,13 @@ def _services(request: Request) -> Services:
 
 def _request_id(request: Request) -> str | None:
     return getattr(request.state, "request_id", None)
+
+
+def _add_to_log(request: Request, **fields: object) -> None:
+    """The middleware of the API writes these into the log line. Never the question."""
+    log = getattr(request.state, "log", None)
+    if log is not None:
+        log.update(fields)
 
 
 def _is_htmx(request: Request) -> bool:
