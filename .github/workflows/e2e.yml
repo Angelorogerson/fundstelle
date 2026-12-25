@@ -56,22 +56,6 @@ jobs:
         run: uv run --group e2e playwright install --with-deps chromium firefox webkit
       - name: Build the database from the repository
         run: uv run --group e2e python tools/rebuild_db.py
-      - name: Contexts of all examples of the life situations
-        run: |
-          cat > contexts.py <<'E'
-          import httpx, yaml
-          from tests.e2e.server import running_server
-          topics = yaml.safe_load(open("data/topics.yaml", encoding="utf-8"))["topics"]
-          with running_server(ready="/ready", llm_mode="fake", rate_limit_per_min=1000) as url:
-              for topic in topics:
-                  for question in topic["examples"]:
-                      answer = httpx.post(f"{url}/api/v1/ask", json={"question": question}, timeout=30).json()
-                      ids = [h["section_id"].partition(":")[2] for h in answer["retrieval"]["hits"] if h["in_context"]]
-                      paths = [path.partition(":")[2] for path in topic["section_paths"]]
-                      fits = sum(any(i == path or i.startswith((path + ".", path + "~")) for path in paths) for i in ids)
-                      print("CONTEXT", topic["key"], fits, question, ids, answer["abstain_reason"], flush=True)
-          E
-          PYTHONPATH=. uv run --group e2e python contexts.py
       - name: All tests in Chromium, three times
         run: |
           for run in 1 2 3; do
