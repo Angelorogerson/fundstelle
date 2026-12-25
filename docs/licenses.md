@@ -7,7 +7,7 @@ Stand: 25.12.2026. Übersicht für den öffentlichen Dienst und das veröffentli
 - Eigener Code: MIT ([LICENSE](../LICENSE)). Der Text der Ordnung fällt nicht darunter ([SOURCES.md](../data/corpus/SOURCES.md)).
 - Bibliotheken: keine Lizenz steht einem öffentlichen Dienst entgegen.
 - Embedding-Modell: MIT. Für die umgewandelte ONNX-Datei nennt ihr Anbieter keine Lizenz (offen).
-- Sprachmodell: noch nicht gewählt. Zwei Kandidaten stehen unter Apache 2.0, einer unter der Llama-Lizenz mit Auflagen.
+- Sprachmodell: noch nicht gewählt. Drei Kandidaten stehen unter Apache 2.0, einer unter MIT.
 
 **Embedding-Modell**
 
@@ -23,18 +23,19 @@ Stand: 25.12.2026. Übersicht für den öffentlichen Dienst und das veröffentli
 
 **Kandidaten für das Sprachmodell (ADR-0016)**
 
-| Modell bei Cloudflare | Ausgangsmodell | Lizenz | Im Modellkatalog von Cloudflare |
-|---|---|---|---|
-| `gemma-4-26b-a4b-it` | [google/gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it) | Apache 2.0 | ja |
-| `qwen3-30b-a3b-fp8` | [Qwen/Qwen3-30B-A3B-FP8](https://huggingface.co/Qwen/Qwen3-30B-A3B-FP8) | Apache 2.0 | nein, Seite meldet "unavailable" |
-| `llama-3.1-8b-instruct-fp8-fast` | [meta-llama/Llama-3.1-8B-Instruct](https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct) | [Llama 3.1 Community License](https://dev.meta.ai/llama/llama3_1/license) | nein, Seite meldet "unavailable" |
+| Modell bei Cloudflare | Modellkarte | Lizenz |
+|---|---|---|
+| `@cf/google/gemma-4-26b-a4b-it` | [google/gemma-4-26B-A4B-it](https://huggingface.co/google/gemma-4-26B-A4B-it) | Apache 2.0 |
+| `@cf/zai-org/glm-4.7-flash` | [zai-org/GLM-4.7-Flash](https://huggingface.co/zai-org/GLM-4.7-Flash) | MIT |
+| `@cf/openai/gpt-oss-20b` | [openai/gpt-oss-20b](https://huggingface.co/openai/gpt-oss-20b) | Apache 2.0, dazu eine kurze Nutzungsrichtlinie |
+| `@cf/ibm-granite/granite-4.0-h-micro` | [ibm-granite/granite-4.0-h-micro](https://huggingface.co/ibm-granite/granite-4.0-h-micro) | Apache 2.0 |
 
-- Zwei der drei Kandidaten fehlten am 25.12.2026 im [Katalog](https://developers.cloudflare.com/workers-ai/models/), stehen aber noch in der [Preisliste](https://developers.cloudflare.com/workers-ai/platform/pricing/). Ob sie noch antworten, ist offen und vor der Messung (AP-6.10) zu klären.
-- Apache 2.0: Der Dienst ruft das Modell nur auf und gibt es nicht weiter. Auflagen für die Antworten enthält die Lizenz nicht.
-- Llama 3.1, falls gewählt:
-  - Wer ein Produkt mit Llama anbietet, zeigt gut sichtbar "Built with Llama" und hält die Nutzungsrichtlinie ein (Abschnitt 1.b).
-  - Ob das auch gilt, wenn das Modell nur über einen Anbieter aufgerufen wird, ist offen. Vorsichtiger Weg: den Hinweis zeigen.
-  - Wird mit den Antworten ein anderes Modell trainiert und angeboten, muss dessen Name mit "Llama" beginnen.
+- Geprüft am 25.12.2026: Lizenzangabe der Modellkarten; alle vier Modelle stehen im [Katalog](https://developers.cloudflare.com/workers-ai/models/) von Cloudflare.
+- Der Dienst ruft das Modell nur auf und gibt es nicht weiter. Apache 2.0 und MIT enthalten keine Auflagen für die Antworten.
+- Die Nutzungsrichtlinie von gpt-oss-20b verlangt, geltendes Recht einzuhalten, und nennt keine weiteren Auflagen.
+- Frühere Kandidaten, im Katalog nicht mehr vorhanden:
+  - `qwen3-30b-a3b-fp8`: laut [Ankündigung](https://developers.cloudflare.com/changelog/post/2026-11-05-planned-model-deprecations/) seit 20.11.2026 abgeschaltet.
+  - `llama-3.1-8b-instruct-fp8-fast`: Die Modellseite leitet auf den Katalog um. Eine Ankündigung zur Abschaltung wurde nicht gefunden.
 - Offen: ob Nutzungsbedingungen von Cloudflare die Antworten zusätzlich beschränken. Gehört zur Prüfung der Verträge (OP-7, AP-7.12).
 - Offen: Lizenz des lokalen Modells aus der Ollama-Bibliothek, mit dem Aufzeichnungen entstehen. Sie wird mit der Wahl geprüft (ADR-0006), bevor Aufzeichnungen veröffentlicht werden.
 
