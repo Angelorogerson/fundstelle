@@ -52,6 +52,7 @@ jobs:
           --title "Rahmenprüfungsordnung der htw saar" --short-title RPO
           --version-label "Fassung vom 14.07.2026" --valid-from 2026-10-01
           --applies-to "alle Bachelor- und Master-Studiengänge der htw saar"
+          --source-url https://www.htwsaar.de/fileadmin/hochschule/organisation/verwaltung/Justiziariat/bekanntmachungen/RPO_20260714.pdf
       - run: uv run fundstelle gold check
       - run: uv run fundstelle index
       - run: uv run fundstelle eval run --label ci

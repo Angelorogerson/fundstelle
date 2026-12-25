@@ -40,6 +40,10 @@ DOCUMENTS = (
         version_label="Fassung vom 14.07.2026",
         valid_from=date(2026, 10, 1),
         applies_to="alle Bachelor- und Master-Studiengänge der htw saar",
+        source_url=(
+            "https://www.htwsaar.de/fileadmin/hochschule/organisation/verwaltung/Justiziariat"
+            "/bekanntmachungen/RPO_20260714.pdf"
+        ),
     ),
 )
 

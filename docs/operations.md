@@ -57,7 +57,7 @@ Im Notbetrieb laufen Suche und Beispielantworten weiter, es geht keine Frage an 
 2. `FUNDSTELLE_LLM_FALLBACK_MODE` leeren.
 3. "Save and deploy".
 4. Prüfen: Eine Beispielfrage wird beantwortet. Eine eigene Frage zeigt Suchtreffer und den Hinweis auf das Kontingent. Das ist im Notbetrieb richtig so.
-5. Die tägliche Überwachung stellt eine freie Frage und kann im Notbetrieb deshalb fehlschlagen. Das ist dann kein Ausfall.
+5. Die tägliche Überwachung fragt "Wie oft darf ich eine Prüfung wiederholen?". Gibt es dafür eine Aufzeichnung, bemerkt sie einen Ausfall des Sprachmodells nicht. Gibt es keine, schlägt sie im Notbetrieb fehl; das ist dann kein Ausfall.
 
 Zurück in den Normalbetrieb: `FUNDSTELLE_LLM_FALLBACK_MODE=openai_compat`, "Save and deploy", eigene Frage prüfen.
 
@@ -89,6 +89,7 @@ Scheitert der Rauchtest nach einem Release, liefert `release.yml` das vorige Ima
 
 Grenzen:
 
+- Migrationen dürfen nur ergänzen. Entfernt eine Migration etwas, läuft die vorige Version nicht mehr, und Zurückrollen hilft nicht.
 - Images, die Render selbst baut, sind im kostenlosen Tarif nur 7 Tage lang wählbar. Danach den guten Stand als neues Release ausliefern.
 - Die Datenbank ändert sich beim Zurückrollen nicht. Läuft die alte Version nicht mit der neuen Struktur, hilft nur der Neuaufbau mit dem Code der alten Version.
 
@@ -110,13 +111,13 @@ Schritte:
 
 1. In Neon ein neues Projekt in der Region Frankfurt anlegen. Die Region lässt sich später nicht ändern.
 2. Verbindungszeichenkette in `.env.production` eintragen. Der Anfang muss `postgresql+psycopg://` lauten, Neon zeigt `postgresql://`.
-3. Tabellen anlegen, Ordnung einlesen, Vektoren berechnen:
+3. Datenbank füllen. Das Skript legt die Tabellen an, liest die Ordnung ein, berechnet die Vektoren und vergleicht alle Abschnitte mit dem Stand im Repository:
 
 ```
-uv run --env-file .env.production fundstelle db upgrade
-uv run --env-file .env.production fundstelle ingest data/corpus/rpo-2026.pdf --doc-key rpo-2026 --title "Rahmenprüfungsordnung der htw saar" --short-title RPO --version-label "Fassung vom 14.07.2026" --valid-from 2026-10-01 --applies-to "alle Bachelor- und Master-Studiengänge der htw saar"
-uv run --env-file .env.production fundstelle index
+uv run --env-file .env.production python tools/rebuild_db.py
 ```
+
+Eine Datenbank mit Inhalt lehnt es ab.
 
 4. Kontrolle:
 
@@ -131,13 +132,26 @@ uv run --env-file .env.production fundstelle search "Wie oft darf ich eine Prüf
 6. `/ready`, eine Beispielfrage und eine eigene Frage prüfen.
 7. Erst wenn Schritt 6 gelungen ist, das alte Neon-Projekt löschen. Es enthält noch das Protokoll. Das Löschen ist endgültig.
 
-Ein Skript für den Neuaufbau ist vorgesehen (AP-7.13). Sobald es da ist, ersetzt es die Schritte 3 und 4.
-
 Getrennte Rollen: Vorgesehen ist, dass der Dienst sich mit der eingeschränkten Rolle `fundstelle_app` verbindet und nur Migrationen und Einlesen die Eigentümerrolle nutzen (AP-7.9). Sobald das gebaut ist, gehört in Schritt 5 die Zeichenkette von `fundstelle_app`.
+
+**Einmal einrichten**
+
+Vor dem ersten Release. Alles davon braucht deine eigenen Konten:
+
+1. GitHub, "Settings", "Environments": Umgebung `production` anlegen und dich als "Required reviewer" eintragen. Fehlt die Umgebung, legt GitHub sie beim ersten Release ohne Freigabe an, und es wird ungefragt ausgeliefert.
+2. In dieser Umgebung zwei Secrets setzen:
+   - `MIGRATE_DATABASE_URL`: Zeichenkette der Eigentümerrolle bei Neon, Anfang `postgresql+psycopg://`
+   - `RENDER_DEPLOY_HOOK`: Adresse aus Render, "Settings", "Deploy Hook"
+3. Bei Render einen Dienst aus einem vorhandenen Image anlegen ("Existing Image", `ghcr.io/angelorogerson/fundstelle`), kostenloser Tarif, Region Frankfurt. So läuft genau das geprüfte Image. Das Image entsteht mit dem ersten Tag.
+4. Das Paket `fundstelle` bei GitHub öffentlich schalten, sonst kann Render es nicht laden.
+5. "Settings", "Pages": Branch `gh-pages` wählen, sobald das erste Release ihn angelegt hat.
+6. Die Repository-Variable `PUBLIC_URL` auf die Adresse des Dienstes setzen. Ohne sie werden Auslieferung und Überwachung übersprungen.
+
+Vor dem ersten Tag außerdem klären: die Lizenz der ONNX-Datei ([Lizenzen](licenses.md)).
 
 **Ein Release ausliefern**
 
-1. `CHANGELOG.md` ergänzen, Pull Request nach `main`, alle Prüfungen grün.
+1. Version in `pyproject.toml` und `src/fundstelle/__init__.py` erhöhen und in `CHANGELOG.md` einen Abschnitt `**<Version> …**` anlegen, zum Beispiel `**0.6.0 (15.02.2027)**`. Fehlt er oder passt der Tag nicht zur Version, bricht das Release ab. Pull Request nach `main`, alle Prüfungen grün.
 2. Release auf Staging prüfen: lokaler Container mit eigenem Neon-Branch, nie mit der Datenbank des Betriebs.
 3. Tag `v*` setzen. `release.yml` prüft, baut das Image, wartet auf deine Freigabe, führt Migrationen aus, liefert aus und macht den Rauchtest.
 4. Danach selbst eine eigene Frage stellen und den Bericht auf GitHub Pages mit dem Release-Text vergleichen.
