@@ -43,7 +43,6 @@ Alle Testdateien liegen unter `tests/`. Zusätzlich schickt `tests/contract` in 
 - Eine einzige Adresse kann das Tageslimit von 150 Aufrufen in 15 Minuten verbrauchen, mit ungültigen Modellausgaben schneller, weil dann zweimal gefragt wird. Beispielfragen und Suche laufen weiter. Abhilfe wäre ein Tagesanteil je Adresse.
 - `/`, die Rechtsseiten, `/ready`, `/sections/…`, `/api/v1/documents` und `/api/v1/sections/…` fragen die Datenbank ab und haben kein Limit. Massenanfragen darauf belasten sie und halten sie wach.
 - Suchbegriffe stehen bei `GET /search` in der Adresse, also im Browserverlauf und vielleicht in Protokollen des Hosters. Fragen an das Modell stehen nicht dort.
-- `FUNDSTELLE_LLM_API_BASE` darf mit `http://` beginnen. Schlüssel und Frage gingen dann unverschlüsselt durchs Netz. Immer `https://` eintragen.
 - Seite und Fragment haben dieselbe Adresse und unterscheiden sich nur durch `Vary: HX-Request`. Cloudflare speichert HTML von sich aus nicht zwischen, beachtet diese Angabe aber ohne eigene Regel auch nicht ([Cloudflare](https://developers.cloudflare.com/cache/concepts/cache-control/), geprüft am 25.12.2026). Wer dort das Zwischenspeichern der Seiten einschaltet, muss `Vary` mit einstellen.
 - `X-Request-ID` wählt der Absender. Zwei Anfragen können dieselbe Kennung tragen; als Beweis taugt sie nicht.
 - Browser ohne `Sec-Fetch-Site` und eigene Programme werden bei `POST /ask` und `POST /reports` nicht abgewiesen. Für sie bleibt das Limit je Adresse.
