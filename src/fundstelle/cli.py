@@ -1,5 +1,7 @@
 """Command line interface for the operator."""
 
+import json
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
@@ -11,14 +13,24 @@ from alembic.config import Config
 
 from fundstelle import __version__
 from fundstelle.bootstrap import (
+    build_ask_service,
     build_catalog,
     build_index_service,
     build_ingest_service,
     build_repository,
     build_search_service,
 )
-from fundstelle.config import Settings, load_settings
+from fundstelle.config import Settings, check_startup, load_settings
 from fundstelle.console import expected_errors
+from fundstelle.domain.answer import (
+    AbstainReason,
+    Answer,
+    AnswerStatus,
+    Citation,
+    ErrorCode,
+    NoticeType,
+    StatementKind,
+)
 from fundstelle.domain.content_check import check_content
 from fundstelle.domain.errors import UnknownDocumentError
 from fundstelle.domain.ingest_report import format_report
@@ -233,3 +245,109 @@ def _active_section_ids(settings: Settings) -> set[str]:
         for document in active
         for section in repository.sections_of(document.info.doc_key)
     }
+
+
+@app.command()
+def ask(
+    question: str,
+    topic: Annotated[
+        str | None, typer.Option(help="Schlüssel der Lebenslage, z. B. failed_exam.")
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Antwort als JSON ausgeben.")] = False,
+) -> None:
+    """Frage beantworten: mit Beleg oder gar nicht."""
+    with expected_errors():
+        settings = load_settings()
+        check_startup(settings)
+        require_index(settings)
+        answer = build_ask_service(settings).ask(question, topic=topic)
+    if as_json:
+        typer.echo(json.dumps(asdict(answer), default=str, ensure_ascii=False, indent=2))
+    else:
+        typer.echo(_format_answer(answer))
+    if answer.status is AnswerStatus.ERROR:
+        raise typer.Exit(1)
+
+
+_KINDS = {
+    StatementKind.ANSWER: "",
+    StatementKind.CONDITION: "Bedingung: ",
+    StatementKind.DEADLINE: "Frist: ",
+    StatementKind.RESPONSIBLE: "Zuständig: ",
+    StatementKind.CONSEQUENCE: "Folge: ",
+}
+_ABSTAINED = {
+    AbstainReason.NO_RELEVANT_SECTION: (
+        "Zu dieser Frage habe ich in den Dokumenten keine passende Regel gefunden."
+        " Das heißt nicht, dass es keine Regel gibt."
+    ),
+    AbstainReason.MODEL_DECLINED: ("Die gefundenen Stellen beantworten die Frage nicht eindeutig."),
+    AbstainReason.INSUFFICIENT_CITATIONS: (
+        "Ich konnte keine Antwort bilden, die sich vollständig belegen lässt."
+    ),
+    AbstainReason.SECTION_BLOCKED: (
+        "Zu diesem Paragrafen wird gerade eine Antwort überprüft. Bitte lies den Originaltext."
+    ),
+}
+_ERRORS = {
+    ErrorCode.MODEL_UNAVAILABLE: "Das Sprachmodell ist nicht erreichbar.",
+    ErrorCode.MODEL_TIMEOUT: "Das Sprachmodell hat nicht rechtzeitig geantwortet.",
+    ErrorCode.INVALID_MODEL_OUTPUT: "Das Sprachmodell hat zweimal ungültig geantwortet.",
+    ErrorCode.QUOTA_EXHAUSTED: "Das Tageskontingent des Sprachmodells ist aufgebraucht.",
+    ErrorCode.NO_RECORDING: "Zu dieser Frage gibt es keine Aufzeichnung.",
+}
+
+
+def _format_answer(answer: Answer) -> str:
+    lines = [n.text for n in answer.notices if n.type is NoticeType.HIGH_STAKES]
+    if answer.abstain_reason:
+        lines += [_ABSTAINED[answer.abstain_reason]]
+    if answer.error_code:
+        lines += [_ERRORS[answer.error_code]]
+    for statement in answer.statements:
+        numbers = "".join(f"[{index + 1}]" for index in statement.citation_indexes)
+        lines.append(f"- {_KINDS[statement.kind]}{statement.text} {numbers}")
+    if answer.removed_statements:
+        lines.append(f"Ohne gültigen Beleg entfernte Aussagen: {answer.removed_statements}")
+    if answer.citations:
+        lines += ["", "Fundstellen:"]
+        lines += [f"[{n}] {_format_citation(c)}" for n, c in enumerate(answer.citations, 1)]
+        lines += [n.text for n in answer.notices if n.type is NoticeType.APPLIES_TO]
+    if answer.nearest_sections:
+        lines += ["", "Am nächsten kommen diese Stellen (keine Antwort, nur zum Nachlesen):"]
+        lines += [f"- {_format_citation(citation)}" for citation in answer.nearest_sections]
+    if answer.error_code and answer.hits:
+        lines += ["", "Diese Stellen passen am besten:"]
+        lines += [
+            f"- {hit.document_short_title}, {hit.label} | {hit.hit.section_id}"
+            for hit in answer.hits
+        ]
+    if answer.terms:
+        lines += ["", "Begriffe (redaktionell erklärt):"]
+        lines += [f"- {t.term}: {t.explanation} ({t.source_label})" for t in answer.terms]
+    if answer.contacts:
+        lines += ["", "Wer hilft weiter? (nicht aus der Ordnung)"]
+        lines += [
+            f"- {c.role}, {c.unit}, {c.url}, gepflegt am {c.checked_at:%d.%m.%Y}"
+            for c in answer.contacts
+        ]
+    timings = answer.timings
+    facts = [f"Suche {timings.retrieval} ms"]
+    if timings.llm is not None:
+        facts.append(f"Sprachmodell {timings.llm} ms")
+    facts.append(f"Gesamt {timings.total} ms")
+    if answer.model:
+        facts.append(f"Modell {answer.model}")
+    if answer.prompt_version:
+        facts.append(f"Prompt {answer.prompt_version}")
+    lines += [
+        "",
+        " | ".join(facts),
+        "Keine verbindliche Auskunft. Maßgeblich ist der Originaltext.",
+    ]
+    return "\n".join(lines)
+
+
+def _format_citation(citation: Citation) -> str:
+    place = f"{citation.document_short_title}, {citation.label} ({citation.version_label})"
+    return f"{place} | {citation.section_id}"

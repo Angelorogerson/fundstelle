@@ -1,8 +1,10 @@
 """Composition root: reads settings and wires adapters to services."""
 
+import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from functools import lru_cache
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Engine, create_engine
@@ -15,6 +17,7 @@ from fundstelle.adapters.embedding.fake import FakeEmbedder
 from fundstelle.adapters.embedding.memory import MemoryVectorSearch
 from fundstelle.adapters.llm.fake import FakeLanguageModel
 from fundstelle.adapters.pdf.pypdf_reader import PypdfReader
+from fundstelle.adapters.system.clock import SystemClock
 from fundstelle.adapters.system.null import NullQueryLog
 from fundstelle.config import (
     ConfigurationError,
@@ -25,6 +28,7 @@ from fundstelle.config import (
     check_startup,
     load_settings,
 )
+from fundstelle.domain.abstention import Thresholds
 from fundstelle.domain.fusion import FusionWeights
 from fundstelle.domain.models import Section
 from fundstelle.ports.content import ContentCatalog
@@ -139,7 +143,23 @@ def build_ask_service(
     settings: Settings, *, language_model: LanguageModel | None = None
 ) -> AskService:
     """`language_model` replaces the configured one, for recording and evaluation."""
-    raise NotImplementedError
+    return AskService(
+        build_search_service(settings),
+        build_repository(settings),
+        language_model or build_language_model(settings),
+        build_catalog(settings),
+        build_query_log(settings),
+        SystemClock(),
+        prompt_template=_load_prompt(settings.prompt_version),
+        prompt_version=settings.prompt_version,
+        llm_mode=settings.llm_mode.value,
+        thresholds=Thresholds(settings.abstain_min_cos, settings.abstain_min_lex),
+        context_sections=settings.context_n,
+        context_chars=settings.context_max_chars,
+        min_question_chars=settings.min_question_chars,
+        max_question_chars=settings.max_question_chars,
+        blocked_paths=_blocked_paths(settings.blocked_sections),
+    )
 
 
 def build_services(settings: Settings) -> Services:
@@ -166,3 +186,28 @@ def build_app(settings: Settings | None = None) -> "FastAPI":
     app = create_app(build_services(settings))
     install(app)
     return app
+
+
+_PROMPTS = Path("prompts")
+_BLOCKED_PATH = re.compile(r"[a-z]+:(?:§\d+[a-z]?(?:\.\d+)?|praeambel)")
+
+
+def _load_prompt(version: str) -> str:
+    path = _PROMPTS / f"{version}.txt"
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise ConfigurationError(
+            f"FUNDSTELLE_PROMPT_VERSION: {path.as_posix()} gibt es nicht"
+        ) from None
+
+
+def _blocked_paths(value: str) -> tuple[str, ...]:
+    """Split the list. A typing error must not leave a section unblocked unnoticed."""
+    paths = tuple(part.strip() for part in value.split(",") if part.strip())
+    if wrong := [path for path in paths if not _BLOCKED_PATH.fullmatch(path)]:
+        raise ConfigurationError(
+            f"FUNDSTELLE_BLOCKED_SECTIONS: {', '.join(wrong)} ist kein Pfad wie rpo:§23."
+            " Mehrere Pfade trennt ein Komma"
+        )
+    return paths
