@@ -19,8 +19,9 @@ from fundstelle.bootstrap import (
     build_ingest_service,
     build_repository,
     build_search_service,
+    prune_query_log,
 )
-from fundstelle.config import Settings, check_startup, load_settings
+from fundstelle.config import Environment, Settings, check_startup, load_settings
 from fundstelle.console import expected_errors
 from fundstelle.domain.answer import (
     AbstainReason,
@@ -351,3 +352,46 @@ def _format_answer(answer: Answer) -> str:
 def _format_citation(citation: Citation) -> str:
     place = f"{citation.document_short_title}, {citation.label} ({citation.version_label})"
     return f"{place} | {citation.section_id}"
+
+
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Adresse; im Container 0.0.0.0.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(min=1, max=65535, help="Port.")] = 8000,
+) -> None:
+    """API und Oberfläche starten."""
+    # Imported here, because the other commands do not need a server.
+    import uvicorn
+
+    with expected_errors():
+        public = load_settings().env in {Environment.STAGING, Environment.PRODUCTION}
+        uvicorn.run(
+            "fundstelle.bootstrap:build_app",
+            factory=True,
+            host=host,
+            port=port,
+            # The application writes its own lines; those of uvicorn show address and question.
+            log_config=None,
+            access_log=False,
+            # Behind the proxy the original scheme counts, otherwise nobody may set it.
+            proxy_headers=public,
+            forwarded_allow_ips="*" if public else None,
+        )
+
+
+log = typer.Typer(help="Protokoll der Anfragen verwalten.", no_args_is_help=True)
+app.add_typer(log, name="log")
+
+
+@log.command()
+def prune(
+    days: Annotated[
+        int | None,
+        typer.Option(min=1, help="Alter in Tagen; ohne Angabe die eingestellte Löschfrist."),
+    ] = None,
+) -> None:
+    """Alte Einträge des Protokolls löschen."""
+    with expected_errors():
+        settings = load_settings()
+        count = prune_query_log(settings, days or settings.query_log_retention_days)
+    typer.echo(f"{count} Einträge gelöscht")
