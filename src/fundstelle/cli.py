@@ -1,6 +1,6 @@
 """Command line interface for the operator."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
 from typing import Annotated
@@ -11,13 +11,16 @@ from alembic.config import Config
 
 from fundstelle import __version__
 from fundstelle.bootstrap import (
+    build_catalog,
     build_index_service,
     build_ingest_service,
     build_repository,
     build_search_service,
 )
-from fundstelle.config import load_settings
+from fundstelle.config import Settings, load_settings
 from fundstelle.console import expected_errors
+from fundstelle.domain.content_check import check_content
+from fundstelle.domain.errors import UnknownDocumentError
 from fundstelle.domain.ingest_report import format_report
 from fundstelle.domain.models import Retriever
 from fundstelle.eval.commands import evaluation, gold, require_index
@@ -185,3 +188,48 @@ def activate(doc_key: str) -> None:
     with expected_errors():
         build_repository(load_settings()).activate(doc_key)
     typer.echo(f"{doc_key} ist aktiv")
+
+
+content = typer.Typer(help="Kuratierte Inhalte verwalten.", no_args_is_help=True)
+app.add_typer(content, name="content")
+
+
+@content.command("check")
+def content_check(
+    offline: Annotated[
+        bool, typer.Option("--offline", help="Ohne Vergleich mit den gespeicherten Dokumenten.")
+    ] = False,
+) -> None:
+    """Lebenslagen, Begriffe, Anlaufstellen und Beispielfragen prüfen."""
+    with expected_errors():
+        settings = load_settings()
+        catalog = build_catalog(settings)
+        section_ids = None if offline else _active_section_ids(settings)
+    topics, terms, contacts = catalog.topics(), catalog.terms(), catalog.contacts()
+    report = check_content(topics, terms, contacts, section_ids, datetime.now(UTC).date())
+    for error in report.errors:
+        typer.echo(f"Fehler: {error}")
+    for warning in report.warnings:
+        typer.echo(f"Warnung: {warning}")
+    if offline:
+        typer.echo("Abschnitte nicht geprüft (--offline)")
+    typer.echo(
+        f"{len(topics)} Lebenslagen, {len(terms)} Begriffe, {len(contacts)} Anlaufstellen,"
+        f" {len(report.errors)} Fehler, {len(report.warnings)} Warnungen"
+    )
+    if report.errors:
+        raise typer.Exit(1)
+
+
+def _active_section_ids(settings: Settings) -> set[str]:
+    repository = build_repository(settings)
+    active = repository.list_documents(include_inactive=False)
+    if not active:
+        raise UnknownDocumentError(
+            "Kein aktives Dokument gespeichert. Bitte erst einlesen oder --offline angeben"
+        )
+    return {
+        section.section_id
+        for document in active
+        for section in repository.sections_of(document.info.doc_key)
+    }

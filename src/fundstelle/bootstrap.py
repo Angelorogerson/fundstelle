@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import Engine, create_engine
 
+from fundstelle.adapters.content.yaml_catalog import YamlCatalog
 from fundstelle.adapters.db.lexical import SqlLexicalSearch, temporary_search
 from fundstelle.adapters.db.repository import SqlDocumentRepository
 from fundstelle.adapters.db.vector import SqlEmbeddingRepository, SqlVectorSearch
@@ -122,7 +123,12 @@ def build_language_model(settings: Settings) -> LanguageModel:
 
 
 def build_catalog(settings: Settings) -> ContentCatalog:
-    raise NotImplementedError
+    return YamlCatalog(
+        topics_file=settings.topics_file,
+        terms_file=settings.terms_file,
+        contacts_file=settings.contacts_file,
+        examples_file=settings.examples_file,
+    )
 
 
 def build_query_log(settings: Settings) -> QueryLog:

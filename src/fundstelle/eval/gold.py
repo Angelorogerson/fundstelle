@@ -72,12 +72,14 @@ class Gold(_Model):
     items: list[GoldItem]
 
 
-class Topic(_Model):
+class Topic(BaseModel):
+    """Only what the gold standard needs; `content check` checks the whole file."""
+
     key: str
     title: str
 
 
-class Topics(_Model):
+class Topics(BaseModel):
     version: int
     topics: list[Topic]
 
