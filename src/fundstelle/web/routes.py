@@ -112,7 +112,7 @@ def report(request: Request, form: Annotated[ReportForm, Form()]) -> Response:
         )
     if _is_htmx(request):
         return _html("report_fragment.html")
-    return _html("report.html", **_frame(services))
+    return _html("report.html", 200, **_frame(services))
 
 
 @router.get("/search")
@@ -161,7 +161,7 @@ def section(request: Request, section_id: str) -> Response:
     view = section_view(found[0], document, terms, {s.section_id: s for s in related})
     if _is_htmx(request):
         return _html("section_fragment.html", view=view)
-    return _html("section.html", view=view, **_frame(services, documents))
+    return _html("section.html", 200, view=view, **_frame(services, documents))
 
 
 @router.get("/impressum")
@@ -172,6 +172,7 @@ def legal(request: Request) -> Response:
     name = request.url.path.strip("/")
     return _html(
         "legal.html",
+        200,
         **_frame(services),
         title=PAGES[name],
         page=legal_page(name, services.settings),
