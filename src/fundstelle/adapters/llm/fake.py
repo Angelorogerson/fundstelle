@@ -13,6 +13,8 @@ from fundstelle.ports.llm import LlmRequest, LlmResult
 
 MODEL_NAME = "fake"
 _SOURCE = re.compile(r'<quelle nr="(\d+)"[^>]*>(.*?)</quelle>', re.DOTALL)
+# A server in this mode runs for a long time and must not keep every prompt.
+_KEPT_REQUESTS = 100
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s")
 
 
@@ -38,6 +40,7 @@ class FakeLanguageModel:
 
     def generate(self, request: LlmRequest) -> LlmResult:
         self.requests.append(request)
+        del self.requests[:-_KEPT_REQUESTS]
         behaviour = self.behaviour
         if behaviour is FakeBehaviour.TIMEOUT:
             raise ModelTimeoutError("Das Sprachmodell hat nicht rechtzeitig geantwortet")

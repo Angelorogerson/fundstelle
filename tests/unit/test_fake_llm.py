@@ -48,3 +48,10 @@ def test_invalid_once_recovers() -> None:
     assert model.generate(REQUEST).text == "Das ist kein JSON."
     assert json.loads(model.generate(REQUEST).text)["status"] == "answered"
     assert len(model.requests) == 2
+
+
+def test_a_long_running_server_does_not_collect_prompts() -> None:
+    model = FakeLanguageModel()
+    for _ in range(150):
+        model.generate(REQUEST)
+    assert len(model.requests) == 100
