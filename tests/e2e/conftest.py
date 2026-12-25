@@ -45,12 +45,13 @@ def base_url() -> Iterator[str]:
 
 @pytest.fixture(scope="session")
 def public_url() -> Iterator[str]:
-    """Configured like the public service, with one question per minute."""
+    """Configured like the public service, with one question per minute and a new version."""
     with running_server(
         ready="/health",
         env="staging",
         rate_limit_secret="test",
         rate_limit_per_min=1,
+        newer_version_url="https://example.org/ordnung.pdf",
         llm_mode="fake",
         embedding_backend="fake",
     ) as url:

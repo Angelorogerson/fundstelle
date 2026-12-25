@@ -68,6 +68,13 @@ def explained_term(page: Page) -> None:
     expect(page.get_by_role("group", name=EXPLANATION)).to_be_visible()
 
 
+def reported_answer(page: Page) -> None:
+    ask_and_expect(page, WITH_ANSWER, "Antwort")
+    page.get_by_text("Antwort melden", exact=True).click()
+    page.get_by_role("button", name="Unklar").click()
+    expect(page.get_by_text("Danke. Die Meldung enthält deine Frage nicht.")).to_be_visible()
+
+
 def rejected_question(page: Page) -> None:
     page.goto("/")
     ask(page, "Warum?")
@@ -87,6 +94,7 @@ STATES: dict[str, Callable[[Page], object]] = {
     "loading": loading,
     "answer": answer_with_everything_open,
     "term": explained_term,
+    "reported answer": reported_answer,
     "removed statement": lambda page: ask_and_expect(page, WITH_INVENTED_CITATION, "Antwort"),
     "abstention": lambda page: ask_and_expect(page, DECLINED, "Enthaltung"),
     "error": lambda page: ask_and_expect(page, WITHOUT_RECORDING, "Fundstellen ohne Antwort"),
@@ -99,6 +107,9 @@ STATES: dict[str, Callable[[Page], object]] = {
     "search with hits": lambda page: page.goto("/search?q=mündliche+Prüfung"),
     "search without hits": lambda page: page.goto("/search?q=xyzzyplugh&retriever=lexical"),
     "rejected search": lambda page: page.goto("/search?q=a"),
+    "imprint": lambda page: page.goto("/impressum"),
+    "privacy notice": lambda page: page.goto("/datenschutz"),
+    "terms of use": lambda page: page.goto("/nutzungshinweise"),
 }
 
 

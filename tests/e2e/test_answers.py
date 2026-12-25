@@ -78,8 +78,7 @@ def test_error_shows_sections_and_no_technical_message(page: Page) -> None:
     expect(heading(page, "Fundstellen ohne Antwort")).to_be_focused()
     expect(
         page.get_by_text(
-            "Freie Fragen sind pro Tag begrenzt, für heute ist das Kontingent aufgebraucht."
-            " Die Beispielfragen funktionieren immer."
+            "Zurzeit beantwortet Fundstelle nur die Beispielfragen."
             " Diese Stellen passen am besten zu deiner Frage:"
         )
     ).to_be_visible()

@@ -15,7 +15,6 @@ from tests.e2e.actions import (
     heading,
     topic,
 )
-from tests.e2e.conftest import SIZES
 
 pytestmark = [
     pytest.mark.every_browser,
@@ -78,19 +77,13 @@ def test_term_is_explained_by_a_tap(page: Page) -> None:
 
 @pytest.mark.parametrize("edge", ["start", "center", "end"])
 def test_explanation_stays_on_the_screen(page: Page, edge: str) -> None:
-    """Wherever the term stands: the explanation opens below it, or above if there is no space."""
+    """Below the term, above it, or at the bottom if neither side has enough space."""
     ask_and_expect(page, HIGH_STAKES_EXAMPLE, "Antwort")
     term = page.get_by_role("button", name=TERM, exact=True)
     term.evaluate("(element, block) => element.scrollIntoView({ block })", edge)
     term.tap()
     explanation = page.get_by_role("group", name=EXPLANATION)
-    expect(explanation).to_be_visible()
-    box = explanation.bounding_box()
-    assert box is not None
-    width, height = SIZES["phone"]
-    # One pixel less is a matter of rounding.
-    assert box["x"] >= -1 and box["x"] + box["width"] <= width + 1, box
-    assert box["y"] >= -1 and box["y"] + box["height"] <= height + 1, box
+    expect(explanation).to_be_in_viewport(ratio=1)
 
 
 @pytest.mark.parametrize(
@@ -103,7 +96,16 @@ def test_states_without_an_answer(page: Page, question: str, name: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", ["/search", "/search?q=mündliche+Prüfung", "/sections/rpo-2026:§28.7", "/unknown"]
+    "path",
+    [
+        "/search",
+        "/search?q=mündliche+Prüfung",
+        "/sections/rpo-2026:§28.7",
+        "/impressum",
+        "/datenschutz",
+        "/nutzungshinweise",
+        "/unknown",
+    ],
 )
 def test_other_pages(page: Page, path: str) -> None:
     page.goto(path)
