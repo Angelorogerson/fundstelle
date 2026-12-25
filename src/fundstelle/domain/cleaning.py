@@ -12,7 +12,9 @@ _PAGE_NUMBER = re.compile(r"^(?:\d{1,4}|Seite \d+(?: von \d+)?|[-–] ?\d+ ?[-�
 _HYPHEN_AT_END = re.compile(r"[A-Za-zÄÖÜäöüß]-$")
 _KEEPS_HYPHEN = re.compile(r"^(?:und|oder|bzw\.|sowie)(?=\s|$)")
 _TOC_TITLE = re.compile(r"^Inhalts(?:verzeichnis|übersicht)\s*:?$")
-_TOC_ENTRY = re.compile(r"(?:[.…]{3,}|…)[.…\s]*\d+$")
+# `{3}`, not `{3,}`: the class behind it takes the other dots. Two ways to take them make the
+# search take seconds on a long line of dots.
+_TOC_ENTRY = re.compile(r"(?:[.…]{3}|…)[.…\s]*\d+$")
 _SECTION_START = re.compile(r"^§ ?(\d+[a-z]?)\b")
 
 
