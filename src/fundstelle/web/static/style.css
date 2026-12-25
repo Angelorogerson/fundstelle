@@ -65,6 +65,17 @@ ul.sections {
   list-style: none;
 }
 
+/* The number stays beside its link, also when the link needs two lines. */
+.numbered {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.numbered > span {
+  flex-shrink: 0;
+}
+
 /* A link has the size of a control as well. */
 a {
   display: inline-flex;
