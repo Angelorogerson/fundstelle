@@ -1,0 +1,68 @@
+version: 1
+contacts:
+  - key: student_support
+    role: "Team StudiSupport"
+    unit: "htw saar, Abteilung Studium und Lehre"
+    url: "https://www.htwsaar.de/studisupport"
+    checked_at: 2026-12-25
+    default: true
+  - key: exam_office
+    role: "Prüfungsamt"
+    unit: "htw saar, Abteilung Studierendenservice und Prüfungsamt"
+    url: "https://www.htwsaar.de/studium-und-lehre/service-und-beratung/rund-ums-studium/pruefungsamt"
+    checked_at: 2026-12-25
+    default: false
+  - key: student_service
+    role: "Studierendenservice"
+    unit: "htw saar, Abteilung Studierendenservice und Prüfungsamt"
+    url: "https://www.htwsaar.de/studium-und-lehre/service-und-beratung/rund-ums-studium/studierendenservice"
+    checked_at: 2026-12-25
+    default: false
+  - key: study_advice
+    role: "Studienverlaufsberatung"
+    unit: "htw saar"
+    url: "https://www.htwsaar.de/studium-und-lehre/service-und-beratung/rund-ums-studium/studienverlaufsberatung"
+    checked_at: 2026-12-25
+    default: false
+  - key: internship_office
+    role: "Praxisreferat"
+    unit: "htw saar"
+    url: "https://www.htwsaar.de/studium-und-lehre/service-und-beratung/rund-ums-studium/praxisreferat"
+    checked_at: 2026-12-25
+    default: false
+  - key: international_office
+    role: "International Office"
+    unit: "htw saar"
+    url: "https://www.htwsaar.de/int/international-office/indexhtml"
+    checked_at: 2026-12-25
+    default: false
+  - key: disability_officer
+    role: "Beauftragte für Studierende mit Behinderungen oder chronischen Erkrankungen"
+    unit: "htw saar"
+    url: "https://www.htwsaar.de/studium-und-lehre/service-und-beratung/in-allen-lebenslagen/studieren-mit-beeintraechtigungen"
+    checked_at: 2026-12-25
+    default: false
+  - key: family_office
+    role: "Familienbüro"
+    unit: "htw saar"
+    url: "https://www.htwsaar.de/familiengerechte-hochschule"
+    checked_at: 2026-12-25
+    default: false
+  - key: complaints_office
+    role: "Beschwerde- und Ideen-Management"
+    unit: "htw saar"
+    url: "https://www.htwsaar.de/studium-und-lehre/service-und-beratung/in-allen-lebenslagen/bim"
+    checked_at: 2026-12-25
+    default: false
+  - key: student_representation
+    role: "Fachschaften und AStA"
+    unit: "Studierendenvertretung der htw saar"
+    url: "https://www.htwsaar.de/studium-und-lehre/im-studium/asta"
+    checked_at: 2026-12-25
+    default: false
+  - key: psychological_counselling
+    role: "Psychologisch-Psychotherapeutische Beratungsstelle"
+    unit: "Studierendenwerk Saarland"
+    url: "https://www.htwsaar.de/studium-und-lehre/service-und-beratung/in-allen-lebenslagen/ppb"
+    checked_at: 2026-12-25
+    default: false

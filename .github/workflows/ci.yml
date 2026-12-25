@@ -30,6 +30,7 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run lint-imports
+      - run: uv run fundstelle content check --offline
 
   unit:
     runs-on: ubuntu-latest
