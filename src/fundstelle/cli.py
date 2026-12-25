@@ -402,6 +402,7 @@ def prune(
     typer.echo(f"{count} Einträge gelöscht")
 
 
+@app.command()
 def record(
     questions: Annotated[
         Path,
