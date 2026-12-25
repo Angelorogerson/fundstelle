@@ -1,6 +1,6 @@
 {% import "macros.html" as ui %}
 <fieldset id="controls"{% if out_of_band is defined %} hx-swap-oob="true"{% endif %}>
-  <p>Öffentliche Beta. Antworten erzeugt eine KI aus der Prüfungsordnung. Freie Fragen werden dafür an Cloudflare gesendet. Gib keine persönlichen Daten ein.</p>
+  <p>{{ beta_notice }}</p>
   <form {{ ui.ask_attributes() }}>
     <label for="question">Deine Frage</label>
     {% if error %}
@@ -10,7 +10,7 @@
       <textarea id="question" name="question" rows="2" enterkeyhint="send" aria-describedby="{% if error %}question-error {% endif %}question-privacy"{% if error %} aria-invalid="true" autofocus{% endif %}>{{ question }}</textarea>
       <button type="submit" class="primary">Fragen</button>
     </div>
-    <p id="question-privacy" class="muted">Du musst nichts über dich verraten. Fragen werden nicht gespeichert.</p>
+    <p id="question-privacy" class="muted">Du musst nichts über dich verraten. Fragen werden nicht gespeichert. <a href="/datenschutz">Datenschutz</a></p>
   </form>
   {% if topics %}
   <details class="topics"{% if topics_open %} open{% endif %}>

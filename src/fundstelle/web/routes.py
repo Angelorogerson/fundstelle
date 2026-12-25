@@ -2,8 +2,8 @@
 
 Paths: `GET /`, `POST /ask` (form fields `question` and optionally `topic`; a fragment
 for HTMX, a whole page without JavaScript), `POST /reports` (form fields `request_id` and
-`reason`, answered in the same way), `GET /search`, `GET /sections/{section_id}` and static
-files below `/static`. The contract with the API is in `api.app`.
+`reason`, answered in the same way), `GET /search`, `GET /sections/{section_id}`, the legal
+pages and static files below `/static`. The contract with the API is in `api.app`.
 """
 
 from typing import Annotated, cast
@@ -18,6 +18,8 @@ from fundstelle.domain.errors import InvalidQuestionError, UnknownTopicError
 from fundstelle.domain.models import Retriever, StoredDocument
 from fundstelle.domain.reports import ReportReason
 from fundstelle.services.container import Services
+from fundstelle.web.legal import PAGES, legal_page
+from fundstelle.web.notices import beta_notice
 from fundstelle.web.templating import STATIC, render
 from fundstelle.web.views import (
     AnswerView,
@@ -110,7 +112,7 @@ def report(request: Request, form: Annotated[ReportForm, Form()]) -> Response:
         )
     if _is_htmx(request):
         return _html("report_fragment.html")
-    return _html("report.html", documents=_active(_documents(services)))
+    return _html("report.html", 200, **_frame(services))
 
 
 @router.get("/search")
@@ -132,7 +134,7 @@ def search(
     return _html(
         "search.html",
         422 if is_rejected else 200,
-        documents=_active(documents),
+        **_frame(services, documents),
         query=query,
         retriever=retriever,
         modes=_SEARCH_MODES,
@@ -159,7 +161,22 @@ def section(request: Request, section_id: str) -> Response:
     view = section_view(found[0], document, terms, {s.section_id: s for s in related})
     if _is_htmx(request):
         return _html("section_fragment.html", view=view)
-    return _html("section.html", view=view, documents=_active(documents))
+    return _html("section.html", 200, view=view, **_frame(services, documents))
+
+
+@router.get("/impressum")
+@router.get("/datenschutz")
+@router.get("/nutzungshinweise")
+def legal(request: Request) -> Response:
+    services = _services(request)
+    name = request.url.path.strip("/")
+    return _html(
+        "legal.html",
+        200,
+        **_frame(services),
+        title=PAGES[name],
+        page=legal_page(name, services.settings),
+    )
 
 
 def html_error(request: Request, status: int, title: str, detail: str) -> Response:
@@ -172,7 +189,7 @@ def html_error(request: Request, status: int, title: str, detail: str) -> Respon
         if request_id := _request_id(request):
             detail += f" Anfragekennung: {request_id}"
     template = "error_fragment.html" if _is_htmx(request) else "error.html"
-    return _html(template, status, title=title, detail=detail, documents=())
+    return _html(template, status, title=title, detail=detail, documents=(), newer_version_url=None)
 
 
 def _ask_page(
@@ -190,7 +207,7 @@ def _ask_page(
         view=view,
         request_id=_request_id(request),
         examples=services.catalog.examples(),
-        documents=_active(_documents(services)),
+        **_frame(services),
         may_sleep=services.settings.env in {Environment.STAGING, Environment.PRODUCTION},
     )
 
@@ -214,6 +231,7 @@ def _controls(
 ) -> dict[str, object]:
     return {
         "question": question.strip(),
+        "beta_notice": beta_notice(services.settings),
         "error": error,
         "topics": services.catalog.topics(),
         "topics_open": topics_open,
@@ -254,5 +272,10 @@ def _documents(services: Services) -> list[StoredDocument]:
     return services.documents.list_documents(include_inactive=True)
 
 
-def _active(documents: list[StoredDocument]) -> list[StoredDocument]:
-    return [document for document in documents if document.is_active]
+def _frame(services: Services, documents: list[StoredDocument] | None = None) -> dict[str, object]:
+    """What the header of every page needs."""
+    documents = _documents(services) if documents is None else documents
+    return {
+        "documents": [document for document in documents if document.is_active],
+        "newer_version_url": services.settings.newer_version_url,
+    }

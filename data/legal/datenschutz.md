@@ -38,8 +38,8 @@ Nutzt du die reine Suche, steht dein Suchbegriff in der Adresse der Seite und da
 |---|---|---|
 | Protokoll je Anfrage: Zeitpunkt, Anfragekennung, Prüfsumme und Länge der Frage, Betriebsart, Ergebnis oder Fehlerart, gefundene Abschnitte, Dauer, Name des Modells | Fehler finden, Qualität und Auslastung beobachten | 30 Tage |
 | Hash aus IP-Adresse und Tagesdatum, dazu Minute und Zahl der Anfragen | Schutz vor massenhaften Anfragen | höchstens 24 Stunden |
-| Meldung zu einer Antwort: Zeitpunkt, Anfragekennung, Grund, betroffene Abschnitte, Modell | falsche Antworten beheben | `<Frist für Meldungen>` |
-| Zahl der Aufrufe des Sprachmodells je Tag, ohne Bezug zu Personen | Tageslimit einhalten | `<Frist für den Tageszähler>` |
+| Meldung zu einer Antwort: Zeitpunkt, Anfragekennung, Grund, Ergebnis, gefundene Abschnitte, Name des Modells | falsche Antworten beheben | bis sie bearbeitet ist, danach 30 Tage |
+| Zahl der Aufrufe des Sprachmodells je Tag, ohne Bezug zu Personen | Tageslimit einhalten | ohne Frist, weil kein Bezug zu Personen besteht |
 
 - Aus der Prüfsumme lässt sich der Text der Frage nicht zurückrechnen. Wer den genauen Wortlaut schon kennt, könnte aber erkennen, dass diese Frage gestellt wurde.
 - Den Hash der IP-Adresse schützt ein geheimer Schlüssel. Weil das Datum eingeht, lassen sich verschiedene Tage nicht verknüpfen.
@@ -81,7 +81,7 @@ Dann werden deine E-Mail-Adresse und der Inhalt genutzt, um dir zu antworten. Di
 
 - Ort der Verarbeitung bei Cloudflare (OP-7): Die geprüften Seiten nennen keinen. Laut [Übersicht zur Datenlokalisierung](https://developers.cloudflare.com/data-localization/compatibility/) ist Workers AI nicht mit "Regional Services" nutzbar (geprüft am 25.12.2026). Bleibt der Punkt offen, startet der Dienst ohne freie Fragen, und alle Sätze zu Cloudflare entfallen.
 - Rechtsgrundlage: Der Vorschlag ist nicht geprüft. Gesondert zu prüfen sind Fragen mit Gesundheitsangaben (Art. 9 DSGVO).
-- Meldungen und Tageszähler: Die Spezifikation nennt keine Löschfrist. Sie ist festzulegen und einzubauen.
-- Rechtsgrundlage der Übermittlung, Regionen und Annahme der Verträge: siehe [Übersicht der Verarbeitungen](verarbeitungen.md).
+- Meldungen und Tageszähler: Die Fristen in der Tabelle sind ein Vorschlag. So ist die Anwendung seit dem 25.12.2026 gebaut.
+- Rechtsgrundlage der Übermittlung, Regionen und Annahme der Verträge: siehe [Übersicht der Verarbeitungen](../../docs/legal/verarbeitungen.md).
 - Aufsichtsbehörde: richtet sich nach dem Sitz des Verantwortlichen.
-- Jede Aussage dieses Textes gegen die fertige Anwendung prüfen. Die Prüfliste steht in der [Übersicht der Verarbeitungen](verarbeitungen.md).
+- Jede Aussage dieses Textes gegen die fertige Anwendung prüfen. Die Prüfliste steht in der [Übersicht der Verarbeitungen](../../docs/legal/verarbeitungen.md).

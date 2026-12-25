@@ -16,11 +16,11 @@ Stand: 25.12.2026, nach der Spezifikation und vor der ersten Auslieferung. Aufge
 | V-2 | Eigene Fragen beantworten | Fragetext, gefundene Abschnitte | Cloudflare Workers AI | laut Anbieter nach der Antwort nicht aufbewahrt |
 | V-3 | Protokoll für Fehler und Qualität | Zeitpunkt, Anfragekennung, SHA-256 und Länge der Frage, Betriebsart, Zustand, Fehlercode, fünf beste Abschnitte, Zahl entfernter Aussagen, Zeiten, Modell, Prompt-Version | Tabelle `query_log`, Neon | 30 Tage |
 | V-4 | Anfragen begrenzen | HMAC-SHA-256 aus IP-Adresse und Tagesdatum, Minute, Zahl der Anfragen | Tabelle `rate_counters`, Neon | höchstens 24 Stunden |
-| V-5 | Falsche Antworten beheben | Zeitpunkt, Anfragekennung, Grund, Abschnitte, Modell, Prompt-Version | Tabelle `answer_reports`, Neon | `<Frist für Meldungen>` |
-| V-6 | Tageslimit einhalten | Tag, Anbieter, Zahl der Aufrufe; kein Personenbezug | Tabelle `llm_usage`, Neon | `<Frist für den Tageszähler>` |
+| V-5 | Falsche Antworten beheben | Zeitpunkt, Anfragekennung, Grund, Ergebnis, Abschnitte, Modell, Prompt-Version | Tabelle `answer_reports`, Neon | 30 Tage nach der Bearbeitung |
+| V-6 | Tageslimit einhalten | Tag, Anbieter, Zahl der Aufrufe; kein Personenbezug | Tabelle `llm_usage`, Neon | keine, weil ohne Personenbezug |
 | V-7 | Seite ausliefern | IP-Adresse und weitere Verbindungsdaten | Render | nach den Bedingungen des Anbieters |
 | V-8 | Technische Meldungen des Servers | Anfragekennung, Zustand, Zeiten; kein Fragetext, keine IP-Adresse | Logs bei Render | [7 Tage](https://render.com/pricing) (geprüft am 25.12.2026) |
-| V-9 | Fehlerberichte | Art und Ort des Fehlers im Code; keine Inhalte der Anfrage, keine IP-Adresse, keine Kopfzeilen | Sentry | nach Tarif, laut [Preisseite](https://sentry.io/pricing/) 30 Tage Rückblick |
+| V-9 | Fehlerberichte | Art und Ort des Fehlers im Code, Zeitpunkt, Anfragekennung, Version, Umgebung; keine Inhalte der Anfrage, keine IP-Adresse, keine Kopfzeilen | Sentry | nach Tarif, laut [Preisseite](https://sentry.io/pricing/) 30 Tage Rückblick |
 | V-10 | E-Mails beantworten | Adresse und Inhalt | `<E-Mail-Anbieter>` | `<Frist für E-Mails>` |
 
 Nicht verarbeitet werden Konten, Cookies, Standortdaten, Zahlungsdaten und Daten für Werbung oder Statistikdienste.
@@ -52,7 +52,7 @@ Die Texte versprechen Dinge, die der Code einhalten muss. Jeder Punkt braucht ei
 - Sentry: Laut [Dokumentation](https://docs.sentry.io/platforms/python/data-management/data-collected/) schickt das Python-SDK von sich aus Suchparameter, Inhalt der Anfrage, Kopfzeilen und Werte lokaler Variablen mit, je nach Einbindung auch die IP-Adresse. Alles davon muss ausgeschaltet sein, sonst stehen Fragen in Fehlerberichten (T-S-11).
 - Zugriffsprotokoll des Webservers: uvicorn schreibt im Normalfall IP-Adresse und Adresse mit Suchparametern ins Log. Es muss aus sein oder beides weglassen.
 - Log-Stufe im Betrieb ist `INFO`. Auf `DEBUG` darf laut Architektur der Anfang einer Frage im Log stehen.
-- Löschfristen gelten auch, wenn der Dienst schläft. Wird nur beim Start gelöscht, können Einträge in `rate_counters` älter als 24 Stunden werden.
+- Löschfristen gelten auch, wenn der Dienst schläft. Gelöscht wird bei jedem Start und danach täglich. `monitor.yml` weckt den Dienst viermal am Tag; läuft der Workflow nicht, können Einträge in `rate_counters` älter als 24 Stunden werden.
 - Reine Suche: Der Suchbegriff steht in der Adresse. Prüfen, ob Render vollständige Adressen aufzeichnet.
 - Tabellen `query_log` und `answer_reports` enthalten nach einer Testfrage deren Text nicht (T-I-14, T-I-19).
 - Der Hinweis auf Cloudflare steht vor der ersten Frage und passt zur eingestellten Betriebsart.
@@ -61,6 +61,6 @@ Die Texte versprechen Dinge, die der Code einhalten muss. Jeder Punkt braucht ei
 
 - OP-7: Wo Cloudflare die Fragen verarbeitet und ob die Unterlagen für Nutzer im EWR genügen. Bleibt es offen, startet der Dienst ohne freie Fragen, V-2 entfällt.
 - Rechtsgrundlage und Umgang mit Gesundheitsangaben in Fragen.
-- Löschfristen für V-5, V-6 und V-10.
+- Löschfrist für V-10. Die Fristen für V-5 und V-6 sind ein Vorschlag und so gebaut.
 - OP-3: Reicht der Speicher bei Render nicht, würden auch Suchanfragen und Beispielfragen zur Berechnung der Vektoren an Cloudflare gehen ([ADR-0010](../adr/0010-hosting-on-render-and-neon.md)). Dann sind alle Texte zu ändern.
 - OP-4: Lizenz des Sprachmodells. Sie betrifft nicht den Datenschutz, muss aber vor der Veröffentlichung der Aufzeichnungen geklärt sein.
