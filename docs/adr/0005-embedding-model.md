@@ -20,6 +20,19 @@ Alle Modelle laufen als int8-Fassung mit ONNX Runtime, gemessen auf 52 Fragen de
 
 `intfloat/multilingual-e5-small`. Es erfüllt die Regel und ist als einziges mit dem kostenlosen Hosting vereinbar.
 
+**Nachtrag vom 25.12.2026: Datei der Urheber**
+
+Die gemessene ONNX-Datei stammte von einem Dritten (Xenova), der keine Lizenz nennt. Das Image gibt sie aber weiter. Die Urheber des Modells bieten selbst eine 8-Bit-Fassung an, unter der Lizenz des Modells (MIT). Gemessen auf vier Rechnern der CI:
+
+| Datei | Recall@5 hybrid | Recall@10 hybrid | MRR@10 hybrid | Recall@5 nur Vektor |
+|---|---|---|---|---|
+| bisher, Xenova | 0,837 | 0,904 | 0,652 | 0,788 |
+| Urheber, Prozessor mit AVX512-VNNI (drei Rechner, gleiche Werte) | 0,837 | 0,914 | 0,655 | 0,837 |
+| Urheber, Prozessor ohne AVX512-VNNI (ein Rechner) | 0,837 | 0,914 | 0,684 | 0,856 |
+
+- Seitdem nutzt Fundstelle die Datei der Urheber. Die Schwellen der Enthaltung (ADR-0008) wurden damit neu bestimmt und bleiben gleich.
+- Die Datei ist für AVX512-VNNI gedacht. Ohne diese Befehle weichen die Vektoren etwas ab, schlechter wurde die Suche dabei nicht. Trotzdem sollten Abschnitte und Fragen möglichst auf ähnlichen Prozessoren berechnet werden.
+
 **Was dabei auffiel**
 
 - Die Datei `tokenizer.json` belegt geladen etwa 350 MB und sprengte die Grenze. Das ursprüngliche SentencePiece-Vokabular braucht etwa 70 MB. In 504 Vergleichstexten, darunter alle Abschnitte und Goldfragen, wich nur die Behandlung von Leerraum am Rand und von ausgeschriebenen Sonderzeichen wie `<s>` ab. Leerraum am Rand wird jetzt vorher entfernt. Sonderzeichen in einer Frage gelten als gewöhnlicher Text.

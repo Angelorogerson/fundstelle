@@ -6,7 +6,7 @@ Stand: 25.12.2026. Übersicht für den öffentlichen Dienst und das veröffentli
 
 - Eigener Code: MIT ([LICENSE](../LICENSE)). Der Text der Ordnung fällt nicht darunter ([SOURCES.md](../data/corpus/SOURCES.md)).
 - Bibliotheken: keine Lizenz steht einem öffentlichen Dienst entgegen.
-- Embedding-Modell: MIT. Für die umgewandelte ONNX-Datei nennt ihr Anbieter keine Lizenz (offen).
+- Embedding-Modell: MIT, auch die ONNX-Datei. Sie stammt seit dem 25.12.2026 von den Urhebern des Modells.
 - Sprachmodell: noch nicht gewählt. Drei Kandidaten stehen unter Apache 2.0, einer unter MIT.
 
 **Embedding-Modell**
@@ -15,11 +15,11 @@ Stand: 25.12.2026. Übersicht für den öffentlichen Dienst und das veröffentli
 |---|---|---|---|
 | Modell `multilingual-e5-small` | [intfloat/multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) | MIT | Modellkarte (`license: mit`) |
 | Vokabular `sentencepiece.bpe.model` | dieselbe Quelle | MIT | wie oben |
-| ONNX-Fassung, auf 8 Bit quantisiert | [Xenova/multilingual-e5-small](https://huggingface.co/Xenova/multilingual-e5-small) | offen | Modellkarte nennt das Ausgangsmodell, aber keine Lizenz; keine Lizenzdatei |
+| ONNX-Fassung, auf 8 Bit quantisiert (`onnx/model_qint8_avx512_vnni.onnx`) | dieselbe Quelle | MIT | wie oben |
 
 - Beide Dateien liegen im Docker-Image. Sie werden also weitergegeben, nicht nur genutzt. MIT verlangt dafür den Hinweis auf Urheber und Lizenz; diese Übersicht liegt deshalb im Image.
-- Das Ausgangsmodell enthält keine Datei mit Lizenztext und nennt die Lizenz nur in der Modellkarte.
-- Ausweg für die ONNX-Fassung: die Datei selbst aus dem Ausgangsmodell erzeugen oder den Anbieter nach der Lizenz fragen. Bei einer eigenen Datei ändern sich Prüfsumme und Vektoren; danach sind Index, Bezugswert und Schwellen neu zu bestimmen.
+- Die Quelle enthält keine Datei mit Lizenztext und nennt die Lizenz nur in der Modellkarte.
+- Die zum Vergleich gemessenen Modelle e5-base und bge-m3 stammen von Xenova, der keine Lizenz nennt. Sie werden nicht weitergegeben.
 
 **Kandidaten für das Sprachmodell (ADR-0016)**
 
@@ -70,6 +70,5 @@ Quelle: Metadaten der Pakete, Versionen nach `uv.lock`.
 
 **Zu erledigen**
 
-- Vor dem ersten veröffentlichten Image: Lizenz der ONNX-Fassung klären oder die Datei selbst erzeugen.
 - Mit der Wahl des Sprachmodells: diese Übersicht und ADR-0006 ergänzen, OP-4 schließen.
 - Bei neuen Abhängigkeiten: Lizenz hier eintragen.

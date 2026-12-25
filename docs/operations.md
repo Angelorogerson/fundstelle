@@ -147,8 +147,6 @@ Vor dem ersten Release. Alles davon braucht deine eigenen Konten:
 5. "Settings", "Pages": Branch `gh-pages` wählen, sobald das erste Release ihn angelegt hat.
 6. Die Repository-Variable `PUBLIC_URL` auf die Adresse des Dienstes setzen. Ohne sie werden Auslieferung und Überwachung übersprungen.
 
-Vor dem ersten Tag außerdem klären: die Lizenz der ONNX-Datei ([Lizenzen](licenses.md)).
-
 **Ein Release ausliefern**
 
 1. Version in `pyproject.toml` und `src/fundstelle/__init__.py` erhöhen und in `CHANGELOG.md` einen Abschnitt `**<Version> …**` anlegen, zum Beispiel `**0.6.0 (15.02.2027)**`. Fehlt er oder passt der Tag nicht zur Version, bricht das Release ab. Pull Request nach `main`, alle Prüfungen grün.
