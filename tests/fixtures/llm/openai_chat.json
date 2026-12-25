@@ -1,0 +1,17 @@
+{
+  "id": "chatcmpl-1",
+  "object": "chat.completion",
+  "created": 1798192800,
+  "model": "test-model",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"status\": \"answered\", \"statements\": [{\"text\": \"Eine Prüfung kann zweimal wiederholt werden.\", \"kind\": \"answer\", \"citations\": [1]}]}"
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {"prompt_tokens": 812, "completion_tokens": 41, "total_tokens": 853}
+}

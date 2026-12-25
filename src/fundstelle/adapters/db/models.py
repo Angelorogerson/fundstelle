@@ -109,3 +109,11 @@ class QueryLogRow(Base):
     timings_ms: Mapped[dict[str, int]] = mapped_column(JSONB)
     model: Mapped[str | None] = mapped_column(Text)
     prompt_version: Mapped[str | None] = mapped_column(Text)
+
+
+class LlmUsageRow(Base):
+    __tablename__ = "llm_usage"
+
+    day: Mapped[date] = mapped_column(primary_key=True)
+    provider: Mapped[str] = mapped_column(Text, primary_key=True)
+    requests: Mapped[int]
