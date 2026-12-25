@@ -32,6 +32,8 @@ from urllib.parse import quote, urlencode, urlsplit
 LOCAL_NAMES = {"localhost", "127.0.0.1"}
 ADDRESS = "127.0.0.1"  # never resolved, so that no hosts file can point somewhere else
 SAMPLE_S = 0.5
+RETRY_S = 1.0
+NO_CONNECTION = "keine Verbindung"
 
 # Heading of the fragment that replaces an answer the model could not give (status 200).
 WITHOUT_ANSWER = "Fundstellen ohne Antwort"
@@ -138,7 +140,7 @@ def fetch(plan: Plan, kind: Kind, target: str, form: str | None = None) -> tuple
     except TimeoutError:
         error = "Zeitüberschreitung"
     except (OSError, HTTPException):
-        error = "keine Verbindung"
+        error = NO_CONNECTION
     finally:
         connection.close()
     return Result(kind, perf_counter() - started, error), page
@@ -166,7 +168,10 @@ def visit(plan: Plan, number: int) -> list[Result]:
             result, page = fetch(plan, Kind.START, "/")
         results.append(result)
         links = [unescape(link) for link in _SECTION_LINK.findall(page)] or links
-        sleep(min(chance.uniform(0.5, 1.5) * plan.pause, max(0.0, end - monotonic())))
+        # A refusal takes no time. Without a wait, one dead service would count thousands.
+        least = RETRY_S if result.error == NO_CONNECTION else 0
+        pause = max(least, chance.uniform(0.5, 1.5) * plan.pause)
+        sleep(min(pause, max(0.0, end - monotonic())))
     raise AssertionError("the visit never ends by itself")
 
 

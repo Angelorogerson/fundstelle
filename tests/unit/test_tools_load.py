@@ -188,9 +188,13 @@ def test_no_instance(monkeypatch: pytest.MonkeyPatch) -> None:
     def refuse(*_: Any) -> None:
         raise ConnectionRefusedError
 
+    pauses: list[float] = []
     monkeypatch.setattr(load.HTTPConnection, "request", refuse)
-    result, page = load.fetch(load.Plan(1, 1, 1), load.Kind.START, "/")
-    assert (result.error, page) == ("keine Verbindung", "")
+    monkeypatch.setattr(load, "monotonic", Clock())
+    monkeypatch.setattr(load, "sleep", pauses.append)
+    results = load.visit(load.Plan(1, 1, seconds=20), 0)
+    assert {result.error for result in results} == {"keine Verbindung"}
+    assert set(pauses[1:-1]) == {1}
 
 
 def test_pause_between_requests(monkeypatch: pytest.MonkeyPatch) -> None:
