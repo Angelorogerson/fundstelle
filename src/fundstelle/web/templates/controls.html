@@ -1,0 +1,35 @@
+{% import "macros.html" as ui %}
+<fieldset id="controls"{% if out_of_band is defined %} hx-swap-oob="true"{% endif %}>
+  <p>Öffentliche Beta. Antworten erzeugt eine KI aus der Prüfungsordnung. Freie Fragen werden dafür an Cloudflare gesendet. Gib keine persönlichen Daten ein.</p>
+  <form {{ ui.ask_attributes() }}>
+    <label for="question">Deine Frage</label>
+    {% if error %}
+    <p id="question-error" class="field-error">{{ error }}</p>
+    {% endif %}
+    <div class="question-row">
+      <textarea id="question" name="question" rows="2" enterkeyhint="send" aria-describedby="{% if error %}question-error {% endif %}question-privacy"{% if error %} aria-invalid="true" autofocus{% endif %}>{{ question }}</textarea>
+      <button type="submit" class="primary">Fragen</button>
+    </div>
+    <p id="question-privacy" class="muted">Du musst nichts über dich verraten. Fragen werden nicht gespeichert.</p>
+  </form>
+  {% if topics %}
+  <details class="topics"{% if topics_open %} open{% endif %}>
+    <summary><h2>Worum geht es?</h2></summary>
+    <ul class="topic-list">
+      {% for topic in topics %}
+      <li>
+        <details name="topic">
+          <summary><span class="topic-title">{{ topic.title }}</span>{% if topic.description %} <span class="topic-description">{{ topic.description }}</span>{% endif %}</summary>
+          <form {{ ui.ask_attributes() }}>
+            <input type="hidden" name="topic" value="{{ topic.key }}">
+            {% for example in topic.examples %}
+            {{ ui.question_button(example) }}
+            {% endfor %}
+          </form>
+        </details>
+      </li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</fieldset>

@@ -1,0 +1,89 @@
+{% macro section_link(section_id, embedded) %}
+href="{{ section_id | section_url }}"{% if embedded %} hx-get="{{ section_id | section_url }}"{% endif %}
+{% endmacro %}
+
+{% macro marked(text) -%}
+{% for part in text.parts %}{% if part.explanation %}<button type="button" class="term" popovertarget="{{ part.explanation.id }}">{{ part.text }}</button>{% else %}{{ part.text }}{% endif %}{% endfor %}
+{%- endmacro %}
+
+{% macro explanations(text, embedded) %}
+{% for item in text.explanations %}
+<div class="explanation" id="{{ item.id }}" popover role="group" aria-label="Begriff: {{ item.term }}">
+  <p><strong>Begriff: {{ item.term }}</strong></p>
+  <p>{{ item.text }}</p>
+  <p>Quelle: {% if item.source_section_id %}<a {{ section_link(item.source_section_id, embedded) }}>{{ item.source_label }}</a>{% elif item.source_url %}<a href="{{ item.source_url }}">{{ item.source_label }}</a>{% else %}{{ item.source_label }}{% endif %}</p>
+  <p class="muted">Erklärung von Fundstelle, kein Wortlaut der Ordnung.</p>
+  <button type="button" popovertarget="{{ item.id }}" popovertargetaction="hide">Schließen</button>
+</div>
+{% endfor %}
+{% endmacro %}
+
+{% macro statement_text(statement) -%}
+{{ marked(statement.text) }}
+{%- for number, citation in statement.citations %} <a class="citation" {{ section_link(citation.section_id, true) }} aria-label="Fundstelle {{ number }}: {{ citation.document_title }} {{ citation.label }}">[{{ number }}]</a>{% endfor %}
+{%- endmacro %}
+
+{% macro citation_link(citation) %}
+<a {{ section_link(citation.section_id, true) }}>{{ citation.document_title }}, {{ citation.label }}</a> <span class="muted">({{ citation.version_label }}, gültig ab {{ citation.valid_from | date }})</span>
+{% endmacro %}
+
+{% macro hit_link(item, embedded) %}
+<a {{ section_link(item.hit.section_id, embedded) }}>{{ item.document_short_title }}, {{ item.label }}</a>
+{%- endmacro %}
+
+{% macro question_button(question) %}
+<button type="submit" class="example" name="question" value="{{ question }}">{{ question }}</button>
+{% endmacro %}
+
+{% macro ask_attributes() %}
+method="post" action="/ask" hx-post="/ask" hx-target="#answer" hx-swap="innerHTML show:top" hx-indicator="#loading" hx-disabled-elt="#controls"
+{% endmacro %}
+
+{% macro example_list(examples) %}
+<form {{ ask_attributes() }}>
+  <ul class="plain">
+    {% for example in examples %}
+    <li>{{ question_button(example) }}</li>
+    {% endfor %}
+  </ul>
+</form>
+{% endmacro %}
+
+{% macro search_explained() -%}
+Fundstelle sucht nach Wörtern und nach Bedeutung und führt beide Ranglisten zusammen: <a href="{{ links.search }}">Wie funktioniert die Suche?</a>
+{%- endmacro %}
+
+{% macro hit_table(hits, with_context, embedded) %}
+<table class="hits">
+  <thead>
+    <tr>
+      <th scope="col">Rang</th>
+      <th scope="col">Fundstelle</th>
+      <th scope="col">Volltext-Rang</th>
+      <th scope="col">Volltext-Wert</th>
+      <th scope="col">Vektor-Rang</th>
+      <th scope="col">Ähnlichkeit</th>
+      <th scope="col">Fusionswert</th>
+      {% if with_context %}
+      <th scope="col">Im Kontext</th>
+      {% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in hits %}
+    <tr>
+      <td data-label="Rang">{{ item.hit.rank }}</td>
+      <td data-label="Fundstelle">{{ hit_link(item, embedded) }}{% if item.hit.direct %} (in der Frage genannt){% endif %}</td>
+      <td data-label="Volltext-Rang">{{ item.hit.lexical_rank or "–" }}</td>
+      <td data-label="Volltext-Wert">{{ item.hit.lexical_score | number(3) }}</td>
+      <td data-label="Vektor-Rang">{{ item.hit.vector_rank or "–" }}</td>
+      <td data-label="Ähnlichkeit">{{ item.hit.cosine | number(3) }}</td>
+      <td data-label="Fusionswert">{{ item.hit.score | number(4) }}</td>
+      {% if with_context %}
+      <td data-label="Im Kontext">{% if item.context_number %}Ja, Nr. {{ item.context_number }}{% else %}Nein{% endif %}</td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}

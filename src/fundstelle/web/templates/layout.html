@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %}Fundstelle</title>
+  <meta name="description" content="Fragen an die Prüfungsordnung – mit Beleg oder gar nicht.">
+  <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "historyEnabled": false, "responseHandling": [{"code": "200|404|422|429|500|503", "swap": true}, {"code": "...", "swap": false, "error": true}]}'>
+  <link rel="icon" href="{{ asset('icon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ asset('style.css') }}">
+  <script src="{{ asset('vendor/htmx.min.js') }}" defer></script>
+  <script src="{{ asset('app.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+  <header class="site-header">
+    <div class="site-title">
+      <h1><a href="/">Fundstelle</a></h1>
+      <a href="{{ links.project }}">Über das Projekt</a>
+    </div>
+    <p>Fragen an die Prüfungsordnung – mit Beleg oder gar nicht.</p>
+    {% if documents %}
+    <p class="muted">Durchsucht: {% for document in documents %}{{ document.info.title }} ({{ document.info.version_label }}){{ ", " if not loop.last }}{% endfor %}</p>
+    {% endif %}
+  </header>
+  <main id="main" tabindex="-1">
+    {% block main %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <p>Kein Angebot der htw saar.</p>
+    <p>Keine verbindliche Auskunft. Maßgeblich ist der Originaltext der Ordnung in der jeweils gültigen Fassung.</p>
+    <nav aria-label="Weitere Seiten">
+      <ul>
+        <li><a href="/search">Nur suchen</a></li>
+        <li><a href="{{ links.source }}">Quellcode</a></li>
+        <li><a href="{{ links.evaluation }}">Evaluationsbericht</a></li>
+        <li><a href="{{ links.limits }}">Grenzen</a></li>
+      </ul>
+    </nav>
+  </footer>
+</body>
+</html>

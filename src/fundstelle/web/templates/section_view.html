@@ -1,0 +1,28 @@
+{% import "macros.html" as ui %}
+{% set section = view.section %}
+<article class="section-view" aria-labelledby="section-title">
+  <h2 id="section-title" tabindex="-1" autofocus>{{ section.heading_path }}</h2>
+  <p class="muted">{% if view.document %}{{ view.document.info.title }} · {{ view.document.info.version_label }} · Gültig ab {{ view.document.info.valid_from | date }} · {% endif %}{{ view.pages }}</p>
+  {% if view.document and not view.document.is_active %}
+  <p class="box">Diese Fassung ist nicht mehr aktiv.</p>
+  {% endif %}
+  <blockquote class="legal-text">{{ ui.marked(view.text) }}</blockquote>
+  {{ ui.explanations(view.text, embedded) }}
+  {% if view.references %}
+  <p>Verweist auf:</p>
+  <ul class="plain references">
+    {% for reference in view.references %}
+    <li>{% if reference.section_id %}<a {{ ui.section_link(reference.section_id, embedded) }}>{{ reference.label }}</a>{% else %}{{ reference.label }}{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <ul class="plain section-links">
+    {% if view.document and view.document.info.source_url %}
+    <li><a href="{{ view.document.info.source_url }}">Amtliche Bekanntmachung</a></li>
+    {% endif %}
+    {% if embedded %}
+    <li><a href="{{ section.section_id | section_url }}">Abschnitt als eigene Seite</a></li>
+    <li><a href="#answer-title">Zurück zur Antwort</a></li>
+    {% endif %}
+  </ul>
+</article>
