@@ -1,4 +1,5 @@
 # Local database: docker compose up -d db
+# Application from the image as well: docker compose up --build
 services:
   db:
     image: pgvector/pgvector:pg16@sha256:e6d8e5e37ceb25639628e11ca011b90ff6f2b7beb9c2698b2575f3b0038a4c30
@@ -16,7 +17,32 @@ services:
       timeout: 3s
       retries: 10
 
-  # app: added together with the Dockerfile (work package AP-7.1)
+  # Fill the database first: uv run python tools/rebuild_db.py
+  app:
+    build: .
+    image: fundstelle:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      FUNDSTELLE_ENV: local
+      FUNDSTELLE_DATABASE_URL: postgresql+psycopg://fundstelle:fundstelle@db:5432/fundstelle
+      FUNDSTELLE_LLM_MODE: ${FUNDSTELLE_LLM_MODE:-fake}
+      FUNDSTELLE_OLLAMA_MODEL: ${FUNDSTELLE_OLLAMA_MODEL:-}
+      FUNDSTELLE_OLLAMA_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${FUNDSTELLE_APP_PORT:-8000}:8000"
+    # The limit of the free hosting (OP-3)
+    mem_limit: 512m
+    memswap_limit: 512m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
 
 volumes:
   fundstelle-db:

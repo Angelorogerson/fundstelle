@@ -1,0 +1,33 @@
+# Watches the public service (NFA-20). Four runs a day are the limit: every run wakes the free
+# instance and uses up its hours. GitHub sends an e-mail when a run fails.
+name: monitor
+
+on:
+  schedule:
+    - cron: "17 4,16,22 * * *" # /health only, which leaves the database asleep
+    - cron: "17 10 * * *" # everything
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # Nothing to watch until the address of the service is set as a repository variable.
+    if: vars.PUBLIC_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      SCOPE: ${{ github.event.schedule == '17 4,16,22 * * *' && '--health-only' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check, and once more after three minutes for a cold start
+        run: |
+          python3 tools/smoke.py --wait 0 $SCOPE && exit 0
+          sleep 180
+          python3 tools/smoke.py --wait 0 $SCOPE
