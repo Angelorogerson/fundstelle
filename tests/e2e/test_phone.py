@@ -77,7 +77,7 @@ def test_term_is_explained_by_a_tap(page: Page) -> None:
 
 @pytest.mark.parametrize("edge", ["start", "center", "end"])
 def test_explanation_stays_on_the_screen(page: Page, edge: str) -> None:
-    """Below the term, above it, or at the bottom if neither side has enough space."""
+    """Wherever the term stands, the whole explanation is visible."""
     ask_and_expect(page, HIGH_STAKES_EXAMPLE, "Antwort")
     term = page.get_by_role("button", name=TERM, exact=True)
     term.evaluate("(element, block) => element.scrollIntoView({ block })", edge)
