@@ -14,8 +14,10 @@ CITED = "rpo-2026:§23.1"
 CITATION_NAME = "Fundstelle 1: Rahmenprüfungsordnung der htw saar § 23 Abs. 1"
 DISCLAIMER = "Hinweis: Keine verbindliche Auskunft. Maßgeblich ist der Originaltext."
 
-HIGH_STAKES_TOPIC = "Täuschung, Plagiat, KI"
-HIGH_STAKES_EXAMPLE = "Kann ich wegen eines Plagiats mein Studium verlieren?"
+HIGH_STAKES_TOPIC = "Bewertung anfechten"
+HIGH_STAKES_EXAMPLE = "Ich kann am Termin der Klausureinsicht nicht. Bekomme ich einen anderen?"
+TERM = "wichtigen Grund"
+EXPLANATION = "Begriff: wichtiger Grund"
 
 WITH_INVENTED_CITATION = (
     "Wie beantrage ich einen Nachteilsausgleich wegen einer chronischen Krankheit?"

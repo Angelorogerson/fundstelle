@@ -25,9 +25,9 @@ def test_topic_with_high_stakes(page: Page) -> None:
     deadlines = page.get_by_role("region", name="Fristen")
     statements = page.locator(".statements")
     contacts = page.get_by_role("region", name="Wer hilft weiter?")
-    expect(deadlines).to_contain_text("innerhalb eines Monats nach Bekanntgabe der Note")
-    expect(deadlines.get_by_role("link", name="Fundstelle 3:")).to_be_visible()
-    expect(statements.locator("li").first).to_contain_text("Dann ordnet er die Exmatrikulation an.")
+    expect(deadlines).to_contain_text("Beantrage den Ersatztermin unverzüglich.")
+    expect(deadlines.get_by_role("link", name="Fundstelle 1:")).to_be_visible()
+    expect(statements.locator("li").first).to_contain_text("Ja, du kannst einen Ersatztermin")
     for word in ("Bedingung:", "Frist:", "Zuständig:", "Folge:"):
         expect(statements.get_by_text(word, exact=True)).to_be_visible()
     expect(contacts.get_by_role("link", name="Prüfungsamt")).to_have_attribute(

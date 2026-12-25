@@ -10,8 +10,10 @@ from tests.e2e.actions import (
     CITATION_NAME,
     CITED,
     DECLINED,
+    EXPLANATION,
     HIGH_STAKES_EXAMPLE,
     HIGH_STAKES_TOPIC,
+    TERM,
     WITH_ANSWER,
     WITH_INVENTED_CITATION,
     WITHOUT_RECORDING,
@@ -62,8 +64,8 @@ def answer_with_everything_open(page: Page) -> None:
 
 def explained_term(page: Page) -> None:
     ask_and_expect(page, HIGH_STAKES_EXAMPLE, "Antwort")
-    page.get_by_role("button", name="Exmatrikulation", exact=True).click()
-    expect(page.get_by_role("group", name="Begriff: Exmatrikulation")).to_be_visible()
+    page.get_by_role("button", name=TERM, exact=True).click()
+    expect(page.get_by_role("group", name=EXPLANATION)).to_be_visible()
 
 
 def rejected_question(page: Page) -> None:
@@ -169,10 +171,10 @@ def test_question_and_evidence_with_the_keyboard(page: Page) -> None:
 
 def test_explanation_of_a_term_with_the_keyboard(page: Page) -> None:
     ask_and_expect(page, HIGH_STAKES_EXAMPLE, "Antwort")
-    term = page.get_by_role("button", name="Exmatrikulation", exact=True)
+    term = page.get_by_role("button", name=TERM, exact=True)
     tab_to(page, term)
     page.keyboard.press("Enter")
-    explanation = page.get_by_role("group", name="Begriff: Exmatrikulation")
+    explanation = page.get_by_role("group", name=EXPLANATION)
     expect(explanation).to_be_visible()
     page.keyboard.press("Escape")
     expect(explanation).to_be_hidden()

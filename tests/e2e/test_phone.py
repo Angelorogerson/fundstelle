@@ -5,8 +5,10 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e.actions import (
     DECLINED,
+    EXPLANATION,
     HIGH_STAKES_EXAMPLE,
     HIGH_STAKES_TOPIC,
+    TERM,
     WITHOUT_RECORDING,
     ask,
     ask_and_expect,
@@ -63,12 +65,12 @@ def test_term_is_explained_by_a_tap(page: Page) -> None:
     """T-E-08"""
     page.goto("/")
     ask(page, HIGH_STAKES_EXAMPLE)
-    page.get_by_role("button", name="Exmatrikulation", exact=True).tap()
-    explanation = page.get_by_role("group", name="Begriff: Exmatrikulation")
+    page.get_by_role("button", name=TERM, exact=True).tap()
+    explanation = page.get_by_role("group", name=EXPLANATION)
     expect(explanation).to_be_visible()
     expect(explanation).to_be_in_viewport(ratio=1)
-    expect(explanation).to_contain_text("Das Ende deiner Einschreibung.")
-    expect(explanation).to_contain_text("Quelle: RPO § 26 Abs. 3")
+    expect(explanation).to_contain_text("Er entschuldigt, dass du eine Prüfung versäumst")
+    expect(explanation).to_contain_text("Quelle: RPO § 21 Abs. 4")
     expect_fit_for_a_phone(page)
     explanation.get_by_role("button", name="Schließen").tap()
     expect(explanation).to_be_hidden()
