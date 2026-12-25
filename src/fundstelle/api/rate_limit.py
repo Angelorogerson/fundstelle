@@ -5,6 +5,7 @@ import hmac
 from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, date, datetime
+from ipaddress import IPv4Address, IPv6Address, ip_address
 from threading import Lock
 from typing import Protocol
 
@@ -107,8 +108,19 @@ def client_address(request: Request, *, behind_proxy: bool) -> str:
         forwarded = request.headers.get("x-forwarded-for", "").split(",")[0]
         address = request.headers.get("cf-connecting-ip", "").strip() or forwarded.strip()
         if address:
-            return address
-    return request.client.host if request.client else ""
+            return _network(address)
+    return _network(request.client.host) if request.client else ""
+
+
+def _network(address: str) -> str:
+    """One connection usually owns 2^64 addresses of IPv6, so these count as one client."""
+    try:
+        parsed: IPv4Address | IPv6Address | None = ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(parsed, IPv6Address):
+        parsed = parsed.ipv4_mapped or IPv6Address(int(parsed) >> 64 << 64)
+    return str(parsed)
 
 
 def pseudonym(address: str, day: date, secret: bytes) -> str:
