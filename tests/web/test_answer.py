@@ -211,8 +211,12 @@ UNAVAILABLE = (
     " Diese Stellen passen am besten zu deiner Frage:"
 )
 NO_QUOTA = (
-    "Freie Fragen sind pro Tag begrenzt, für heute ist das Kontingent aufgebraucht."
+    "Eigene Fragen sind pro Tag begrenzt, für heute ist das Kontingent aufgebraucht."
     " Die Beispielfragen funktionieren immer."
+    " Diese Stellen passen am besten zu deiner Frage:"
+)
+RECORDINGS_ONLY = (
+    "Zurzeit beantwortet Fundstelle nur die Beispielfragen."
     " Diese Stellen passen am besten zu deiner Frage:"
 )
 
@@ -224,7 +228,7 @@ NO_QUOTA = (
         (ErrorCode.MODEL_TIMEOUT, UNAVAILABLE, False),
         (ErrorCode.INVALID_MODEL_OUTPUT, UNAVAILABLE, False),
         (ErrorCode.QUOTA_EXHAUSTED, NO_QUOTA, True),
-        (ErrorCode.NO_RECORDING, NO_QUOTA, True),
+        (ErrorCode.NO_RECORDING, RECORDINGS_ONLY, True),
     ],
 )
 def test_error_shows_sections_to_read(code: ErrorCode, text: str, offers_examples: bool) -> None:

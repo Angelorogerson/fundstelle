@@ -213,10 +213,12 @@ def build_app(settings: Settings | None = None) -> "FastAPI":
     """The whole web application; target of `uvicorn --factory`."""
     # Imported here, because commands of the operator need neither FastAPI nor templates.
     from fundstelle.api.app import create_app
+    from fundstelle.web.legal import check_legal_pages
     from fundstelle.web.routes import install
 
     settings = settings or load_settings()
     check_startup(settings)
+    check_legal_pages(settings)
     app = create_app(
         build_services(settings),
         rate_counter=build_rate_counter(settings),

@@ -44,6 +44,7 @@ Normale Werte im Betrieb:
 | `FUNDSTELLE_LLM_DAILY_LIMIT` | `150`, nach der Messung des Modells anpassen |
 | `FUNDSTELLE_EMBEDDING_BACKEND` | `onnx` |
 | `FUNDSTELLE_RATE_LIMIT_SECRET` | langer Zufallswert, ohne ihn startet der Dienst nicht |
+| `FUNDSTELLE_OPERATOR_NAME`, `FUNDSTELLE_OPERATOR_ADDRESS`, `FUNDSTELLE_OPERATOR_EMAIL` | deine Angaben für Impressum und Datenschutzerklärung |
 | `FUNDSTELLE_BLOCKED_SECTIONS` | leer |
 | `FUNDSTELLE_SENTRY_DSN` | Adresse des Sentry-Projekts |
 
@@ -181,6 +182,15 @@ Vor dem ersten Release. Alles davon braucht deine eigenen Konten:
 5. "Settings", "Pages": Branch `gh-pages` wählen, sobald das erste Release ihn angelegt hat.
 6. Die Repository-Variable `PUBLIC_URL` auf die Adresse des Dienstes setzen. Ohne sie werden Auslieferung und Überwachung übersprungen.
 
+**Rechtstexte freigeben**
+
+Impressum, Datenschutzerklärung und Nutzungshinweise stehen in `data/legal/`. Solange einer davon ein Entwurf ist, startet der Dienst mit `FUNDSTELLE_ENV=production` nicht.
+
+1. Text lesen und die offenen Punkte im letzten Abschnitt klären.
+2. Alle übrigen Platzhalter `<…>` ersetzen. Name, Anschrift und E-Mail bleiben stehen, sie kommen aus den Variablen `FUNDSTELLE_OPERATOR_…`. So landet deine Anschrift nicht in der öffentlichen Git-Historie.
+3. Die erste Zeile ("Entwurf zur Freigabe …") und den letzten Abschnitt löschen. Das ist die Freigabe.
+4. Wie jede Änderung über einen Pull Request und ein Release ausliefern.
+
 **Ein Release ausliefern**
 
 1. Version in `pyproject.toml` und `src/fundstelle/__init__.py` erhöhen und in `CHANGELOG.md` einen Abschnitt `**<Version> …**` anlegen, zum Beispiel `**0.6.0 (15.02.2027)**`. Fehlt er oder passt der Tag nicht zur Version, bricht das Release ab. Pull Request nach `main`, alle Prüfungen grün.
@@ -266,13 +276,14 @@ Fällt die Datenbank aus oder nimmt sie keine Schreibvorgänge an, zählt der Di
 
 Frist: 14 Tage. Ist sie bis dahin nicht eingelesen, Notbetrieb einschalten.
 
-1. Am selben Tag den Warnhinweis auf jeder Seite einschalten. `<Wie das geht, steht noch nicht fest.>`
+1. Am selben Tag den Warnhinweis auf jeder Seite einschalten. Dazu in Render `FUNDSTELLE_NEWER_VERSION_URL` auf die Adresse der neuen Fassung setzen, "Save and deploy".
 2. PDF und Quelle in `data/corpus/` ergänzen, neue Kennung `rpo-<Jahr>` vergeben.
 3. Lokal mit `ingest --dry-run` prüfen, dann einlesen und mit `sections` ansehen.
 4. `data/topics.yaml`, `data/terms.yaml` und Goldstandard anpassen, `content check` und `gold check` ausführen, messen. Ein neuer Bezugswert braucht einen eigenen Commit.
 5. Beispielfragen neu aufzeichnen (`fundstelle record`).
 6. In der Datenbank des Betriebs mit `ingest --no-activate` einlesen, dann `index`.
 7. Release ausliefern und direkt danach `fundstelle documents activate rpo-<Jahr>` ausführen.
+8. `FUNDSTELLE_NEWER_VERSION_URL` wieder leeren. Der Warnhinweis verschwindet.
 
 **Wann über Geld zu reden ist**
 

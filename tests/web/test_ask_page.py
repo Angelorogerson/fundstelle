@@ -19,10 +19,10 @@ def test_start_page_explains_itself() -> None:
     assert "09.11.2022" not in page.text
     for sentence in (
         "Fragen an die Prüfungsordnung – mit Beleg oder gar nicht.",
-        "Öffentliche Beta. Antworten erzeugt eine KI aus der Prüfungsordnung. Freie Fragen"
-        " werden dafür an Cloudflare gesendet. Gib keine persönlichen Daten ein.",
+        "Öffentliche Beta. Antworten erzeugt eine KI aus der Prüfungsordnung."
+        " Gib keine persönlichen Daten ein.",
         "Du musst nichts über dich verraten. Fragen werden nicht gespeichert.",
-        "Suche Fundstellen … Die Antwort eines lokalen Modells kann bis zu 30 Sekunden dauern.",
+        "Suche Fundstellen … Eine Antwort kann bis zu 30 Sekunden dauern.",
         "Kein Angebot der htw saar.",
     ):
         assert sentence in page.text

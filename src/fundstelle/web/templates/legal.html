@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% block title %}{{ title }} – {% endblock %}
+{% block main %}
+{% if page.is_draft or page.placeholders %}
+<p class="box"><strong>Entwurf:</strong> Dieser Text ist noch nicht freigegeben.</p>
+{% endif %}
+<article class="legal-page">
+{{ page.html | safe }}
+</article>
+{% endblock %}

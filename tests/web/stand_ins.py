@@ -248,12 +248,13 @@ class Site:
         *,
         hits: tuple[SearchHit, ...] = tuple(item.hit for item in HITS),
         env: Environment = Environment.CI,
+        **settings: Any,
     ) -> None:
         self.asked = StandInAsk(answer)
         self.searched = StandInSearch(hits)
         self.reported = StandInReports()
         services: Any = Services(
-            settings=Settings(_env_file=None, env=env),
+            settings=Settings(_env_file=None, env=env, **settings),
             ask=self.asked,
             search=self.searched,
             documents=StandInDocuments(),

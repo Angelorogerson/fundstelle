@@ -7,6 +7,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
+from fundstelle.web.legal import PAGES
 from fundstelle.web.views import path_label, section_url
 
 STATIC = Path(__file__).parent / "static"
@@ -53,7 +54,7 @@ def _environment() -> Environment:
         trim_blocks=True,
         lstrip_blocks=True,
     )
-    environment.globals |= {"asset": asset, "links": _LINKS}
+    environment.globals |= {"asset": asset, "links": _LINKS, "legal_pages": PAGES}
     environment.filters |= {
         "date": german_date,
         "number": german_number,

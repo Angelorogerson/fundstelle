@@ -23,6 +23,9 @@
     <p class="muted">Durchsucht: {% for document in documents %}{{ document.info.title }} ({{ document.info.version_label }}){{ ", " if not loop.last }}{% endfor %}</p>
     {% endif %}
   </header>
+  {% if newer_version_url %}
+  <p class="box newer-version"><strong>Achtung:</strong> Es gibt eine neuere Fassung der Ordnung, die Fundstelle noch nicht kennt. <a href="{{ newer_version_url }}">Neue Fassung lesen</a></p>
+  {% endif %}
   <main id="main" tabindex="-1">
     {% block main %}{% endblock %}
   </main>
@@ -32,6 +35,9 @@
     <nav aria-label="Weitere Seiten">
       <ul>
         <li><a href="/search">Nur suchen</a></li>
+        {% for name, title in legal_pages.items() %}
+        <li><a href="/{{ name }}">{{ title }}</a></li>
+        {% endfor %}
         <li><a href="{{ links.source }}">Quellcode</a></li>
         <li><a href="{{ links.evaluation }}">Evaluationsbericht</a></li>
         <li><a href="{{ links.limits }}">Grenzen</a></li>
