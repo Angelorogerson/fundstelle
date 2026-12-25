@@ -97,6 +97,9 @@ class OnnxEmbedder:
     def _session(self) -> Any:
         options = onnxruntime.SessionOptions()
         options.enable_cpu_mem_arena = False  # less memory for slightly more time
+        # One question is short. Several threads wait for each other in a loop, and that uses
+        # up the 0.1 CPU of the hosting: up to 5.8 s instead of 0.2 s per question (ADR-0005).
+        options.intra_op_num_threads = 1
         return onnxruntime.InferenceSession(
             _download(
                 self._model.repository,
