@@ -80,6 +80,8 @@ def create_app(
         docs_url=None,
         redoc_url=None,
         lifespan=lifespan,
+        # The framework would send `/search/` to an address built from the `Host` header.
+        redirect_slashes=False,
         middleware=[  # the first one is the outermost
             Middleware(RequestContext),
             Middleware(SecurityHeaders, public=public),
