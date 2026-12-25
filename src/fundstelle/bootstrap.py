@@ -11,6 +11,7 @@ from sqlalchemy import Engine, create_engine
 
 from fundstelle.adapters.content.yaml_catalog import YamlCatalog
 from fundstelle.adapters.db.lexical import SqlLexicalSearch, temporary_search
+from fundstelle.adapters.db.query_log import SqlQueryLog
 from fundstelle.adapters.db.repository import SqlDocumentRepository
 from fundstelle.adapters.db.vector import SqlEmbeddingRepository, SqlVectorSearch
 from fundstelle.adapters.embedding.fake import FakeEmbedder
@@ -18,7 +19,6 @@ from fundstelle.adapters.embedding.memory import MemoryVectorSearch
 from fundstelle.adapters.llm.fake import FakeLanguageModel
 from fundstelle.adapters.pdf.pypdf_reader import PypdfReader
 from fundstelle.adapters.system.clock import SystemClock
-from fundstelle.adapters.system.null import NullQueryLog
 from fundstelle.config import (
     ConfigurationError,
     EmbeddingBackend,
@@ -136,7 +136,7 @@ def build_catalog(settings: Settings) -> ContentCatalog:
 
 
 def build_query_log(settings: Settings) -> QueryLog:
-    return NullQueryLog()
+    return SqlQueryLog(_engine(settings))
 
 
 def build_ask_service(
@@ -211,3 +211,8 @@ def _blocked_paths(value: str) -> tuple[str, ...]:
             " Mehrere Pfade trennt ein Komma"
         )
     return paths
+
+
+def prune_query_log(settings: Settings, days: int) -> int:
+    """Delete entries of the query log older than `days`; return their number."""
+    return SqlQueryLog(_engine(settings)).prune(days)

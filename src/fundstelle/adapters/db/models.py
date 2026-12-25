@@ -4,8 +4,17 @@ import uuid
 from datetime import date, datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Computed, DateTime, ForeignKey, Index, Text, UniqueConstraint, text
-from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
+from sqlalchemy import (
+    BigInteger,
+    Computed,
+    DateTime,
+    ForeignKey,
+    Index,
+    Text,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 BINARY_TEXT = Text(collation="C")
@@ -77,3 +86,26 @@ class EmbeddingRow(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=text("now()")
     )
+
+
+class QueryLogRow(Base):
+    """One answered question without its text and without an address (NFA-10)."""
+
+    __tablename__ = "query_log"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+    request_id: Mapped[str] = mapped_column(Text)
+    question_sha256: Mapped[str] = mapped_column(Text)
+    question_chars: Mapped[int]
+    llm_mode: Mapped[str] = mapped_column(Text)
+    answer_status: Mapped[str] = mapped_column(Text)
+    abstain_reason: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(Text)
+    top_section_ids: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    removed_statements: Mapped[int]
+    timings_ms: Mapped[dict[str, int]] = mapped_column(JSONB)
+    model: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
