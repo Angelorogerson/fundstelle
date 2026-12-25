@@ -68,6 +68,33 @@ def test_incomplete_combination_stops_start(
         check_startup(load(monkeypatch, **values))
 
 
+@pytest.mark.parametrize(
+    ("address", "allowed"),
+    [
+        ("https://llm.test/v1", True),
+        ("HTTPS://llm.test/v1", True),
+        ("http://localhost:8080/v1", True),
+        ("http://[::1]:8080/v1", True),
+        ("http://llm.test/v1", False),
+        ("http://localhost.llm.test/v1", False),
+        ("http://localhost@llm.test/v1", False),
+        ("llm.test/v1", False),
+        ("https://", False),
+        ("https://[", False),
+    ],
+)
+def test_key_is_only_sent_encrypted(
+    monkeypatch: pytest.MonkeyPatch, address: str, allowed: bool
+) -> None:
+    values = {"LLM_API_BASE": address, "LLM_API_MODEL": "m", "LLM_API_KEY": "k"}
+    settings = load(monkeypatch, LLM_MODE="openai_compat", **values)
+    if allowed:
+        check_startup(settings)
+    else:
+        with pytest.raises(ConfigurationError, match="LLM_API_BASE muss mit https://"):
+            check_startup(settings)
+
+
 @pytest.mark.parametrize("mode", ["fake", "replay"])
 def test_modes_without_external_service_start(monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
     check_startup(load(monkeypatch, LLM_MODE=mode))
