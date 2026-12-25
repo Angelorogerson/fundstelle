@@ -411,7 +411,6 @@ summary h2 {
 
 @supports (position-area: block-end) {
   .explanation[popover] {
-    position: absolute;
     inset: auto;
     margin: 0.25rem 1rem;
     position-area: block-end;
