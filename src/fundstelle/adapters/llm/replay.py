@@ -51,7 +51,7 @@ class ReplayLanguageModel:
         recording = self._recordings.get(normalize_question(request.question))
         if recording is not None:
             text = _translated(recording, request.context_section_ids)
-            return LlmResult(text=text, model_name=MODEL_NAME, duration_ms=0)
+            return LlmResult(text=text, model_name=MODEL_NAME, duration_ms=0, is_recording=True)
         if self._fallback is not None:
             return self._fallback.generate(request)
         raise NoRecordingError("Zu dieser Frage gibt es keine Aufzeichnung")

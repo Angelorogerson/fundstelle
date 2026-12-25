@@ -251,6 +251,15 @@ def test_answered_with_evidence() -> None:
     assert (answer.timings.retrieval, answer.timings.llm, answer.timings.total) == (120, 1500, 1620)
 
 
+def test_a_recorded_answer_is_marked() -> None:
+    class Recorded:
+        def generate(self, request: LlmRequest) -> LlmResult:
+            return LlmResult(VALID, "replay", 0, is_recording=True)
+
+    assert Setup(model=Recorded()).ask().is_recording
+    assert not Setup(VALID).ask().is_recording
+
+
 def test_the_model_gets_the_context_and_nothing_else() -> None:
     setup = Setup(VALID, context_sections=2)
     answer = setup.ask(f"  {QUESTION} ")

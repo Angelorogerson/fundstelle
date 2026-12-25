@@ -27,6 +27,8 @@ class LlmResult:
     duration_ms: int
     input_tokens: int | None = None
     output_tokens: int | None = None
+    is_recording: bool = False
+    """The answer was recorded earlier, nobody computed it for this request."""
 
 
 class LanguageModel(Protocol):

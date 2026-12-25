@@ -1,6 +1,6 @@
 """Every state of an answer has its own view (09, sections 3, 3a and 4)."""
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 import pytest
 
@@ -159,12 +159,7 @@ def test_removed_statements_are_reported(removed: int, text: str) -> None:
 
 
 def test_recording_is_named() -> None:
-    @dataclass(frozen=True)
-    class RecordedAnswer(Answer):
-        is_recording: bool = True
-
-    recorded = RecordedAnswer(**vars(ANSWERED))
-    view = shown(recorded)
+    view = shown(replace(ANSWERED, is_recording=True))
     assert view.by_class("origin")[0].text == "Geprüfte Beispielantwort"
     assert "Modell: Aufzeichnung" in view.text
     assert "test-model" not in view.text

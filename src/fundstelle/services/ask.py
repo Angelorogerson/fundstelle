@@ -88,6 +88,7 @@ class _Generated:
     output: ModelOutput | None
     error: ErrorCode | None
     model: str | None
+    is_recording: bool
     milliseconds: int
 
 
@@ -214,6 +215,7 @@ class AskService:
             hits=found.shown(context),
             timings=replace(abstained.timings, llm=generated.milliseconds),
             model=generated.model,
+            is_recording=generated.is_recording,
             prompt_version=self._prompt_version,
         )
         if generated.output is None:
@@ -266,12 +268,13 @@ class AskService:
         )
         output: ModelOutput | None = None
         model: str | None = None
+        is_recording = False
         error = ErrorCode.INVALID_MODEL_OUTPUT
         started = self._clock.monotonic()
         try:
             for attempt in (request, replace(request, prompt=retry_prompt(request.prompt))):
                 result = self._language_model.generate(attempt)
-                model = result.model_name
+                model, is_recording = result.model_name, result.is_recording
                 output = parse_output(result.text)
                 if output is not None:
                     break
@@ -281,6 +284,7 @@ class AskService:
             output=output,
             error=error if output is None else None,
             model=model,
+            is_recording=is_recording,
             milliseconds=_milliseconds(self._clock.monotonic() - started),
         )
 

@@ -55,7 +55,7 @@ def test_citations_follow_the_section_ids(tmp_path: Path) -> None:
             "rpo-2026:§23.1",
         )
     )
-    assert result.model_name == "replay"
+    assert (result.model_name, result.is_recording) == ("replay", True)
     assert json.loads(result.text) == {
         "status": "answered",
         "statements": [
