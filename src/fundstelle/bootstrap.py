@@ -1,5 +1,6 @@
 """Composition root: reads settings and wires adapters to services."""
 
+import logging
 import re
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -16,6 +17,7 @@ from fundstelle.adapters.db.query_log import SqlQueryLog
 from fundstelle.adapters.db.rate_counter import SqlRateCounter, prune_rate_counters
 from fundstelle.adapters.db.reports import SqlReportRepository
 from fundstelle.adapters.db.repository import SqlDocumentRepository
+from fundstelle.adapters.db.statistics import SqlStatistics
 from fundstelle.adapters.db.usage import SqlUsageCounter
 from fundstelle.adapters.db.vector import SqlEmbeddingRepository, SqlVectorSearch
 from fundstelle.adapters.embedding.fake import FakeEmbedder
@@ -51,6 +53,7 @@ from fundstelle.services.index import IndexService
 from fundstelle.services.ingest import IngestService
 from fundstelle.services.recording import CapturingLanguageModel, RecordingService
 from fundstelle.services.search import SearchService
+from fundstelle.services.weekly import WeeklyService
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -225,6 +228,7 @@ def build_app(settings: Settings | None = None) -> "FastAPI":
         housekeeping=lambda: delete_expired(settings),
     )
     install(app)
+    report_errors(settings)
     return app
 
 
@@ -323,3 +327,39 @@ def set_up_role(settings: Settings) -> int:
 def refresh_role(settings: Settings) -> bool:
     """Set the rights of this role again, as after a migration; False if it does not exist."""
     return refresh_app_role(_engine(settings))
+
+
+def build_weekly_service(settings: Settings) -> WeeklyService:
+    return WeeklyService(
+        SqlStatistics(_engine(settings)), SystemClock(), daily_limit=settings.llm_daily_limit
+    )
+
+
+def report_errors(settings: Settings) -> bool:
+    """Send every logged exception to Sentry; False if no address is set.
+
+    Must follow `create_app`, which replaces the handlers of the logger.
+    """
+    dsn = settings.sentry_dsn.get_secret_value()
+    if not dsn:
+        return False
+    # Imported here, because most commands and tests run without Sentry.
+    from fundstelle.adapters.system.sentry import SentryHandler
+    from fundstelle.api.logs import REQUEST_ID
+
+    logging.getLogger("fundstelle").addHandler(
+        SentryHandler(dsn, settings.env.value, REQUEST_ID.get)
+    )
+    return True
+
+
+def rehearse_alarm(settings: Settings) -> None:
+    """Send one harmless error to Sentry, the same way as a real one."""
+    from fundstelle.adapters.system.sentry import RehearsalError
+
+    if not report_errors(settings):
+        raise ConfigurationError("FUNDSTELLE_SENTRY_DSN fehlt")
+    try:
+        raise RehearsalError
+    except RehearsalError:
+        logging.getLogger("fundstelle").exception("alarm_rehearsal")
