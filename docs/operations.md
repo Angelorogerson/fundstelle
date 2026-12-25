@@ -345,13 +345,67 @@ Regel: Fehlt ein Semester lang die Zeit für die Pflege, wird der Dienst abgesch
 
 Repository, Berichte und Messungen bleiben. Lokal läuft Fundstelle ohne diese Dienste weiter.
 
+**Belastung**
+
+Gemessen am 25.12.2026 mit `load.yml`, Commit `833ebd1`, [Lauf 51805881300](https://github.com/Angelorogerson/fundstelle/actions/runs/51805881300). Der Lauf endet rot, weil er den offenen Fehler unten findet.
+
+Offener Fehler, vor der ersten Auslieferung beheben: Stellen kurz nach dem Start zwei oder mehr Personen gleichzeitig ihre erste Frage, lädt jede Anfrage das Embedding-Modell noch einmal. Der Speicher läuft voll und der Container wird beendet. Das geschah bei 2, 5 und 10 Personen, mit 0,1 und mit 1 CPU. Nach der ersten beantworteten Frage besteht die Gefahr nicht mehr. Abhilfe: das Modell hinter einer Sperre nur einmal laden.
+
+Bedingungen:
+
+- Container auf einem Runner von GitHub, begrenzt auf 512 MB und 0,1 CPU wie im kostenlosen Tarif. Das ist nicht Render: Prozessor, Drosselung und Netz können dort anders sein.
+- Prozessor bei 0,1 CPU: AMD EPYC 7763 ohne AVX512-VNNI. Bei 1 CPU: Intel Xeon 8573C mit AVX512-VNNI. Die beiden Läufe unterscheiden sich also nicht nur in der CPU-Grenze.
+- Datenbank auf demselben Rechner, ohne Begrenzung und immer wach. Neon ist weiter weg und schläft.
+- Modus `fake`: Die Antwortzeit des Sprachmodells kommt bei jeder freien Frage dazu.
+- Das Anfragelimit war für die Messung praktisch aufgehoben (`FUNDSTELLE_RATE_LIMIT_PER_MIN=1000000`), weil alle Nutzer dieselbe Adresse hatten. Gezählt wurde trotzdem in der Datenbank.
+- Anfragen: 20 % Startseite, 50 % Frage, 20 % Abschnitt, 10 % Suche. Bilder, Stile und Skripte wurden nicht geladen.
+
+Antwortzeit einer Frage in Sekunden, nach einer ersten Frage zum Aufwärmen, je Zeile 2 bis 3 Minuten, keine Fehler:
+
+| Personen | Pause zwischen zwei Anfragen | 0,1 CPU, Median | 0,1 CPU, 95 % | 0,1 CPU, längste | 1 CPU, 95 % | Anfragen je Sekunde bei 0,1 CPU |
+|---|---|---|---|---|---|---|
+| 1 | keine | 0,20 | 0,29 | 0,40 | 0,03 | 7,7 |
+| 5 | keine | 1,30 | 1,59 | 1,79 | 0,15 | 5,6 |
+| 10 | keine | 2,90 | 3,80 | 4,30 | 0,32 | 4,8 |
+| 20 | keine | 6,20 | 7,99 | 9,40 | 0,64 | 4,5 |
+| 20 | im Mittel 30 s | 0,07 | 0,25 | 0,36 | 0,03 | 0,7 |
+| 40 | im Mittel 30 s | 0,10 | 0,36 | 0,56 | 0,03 | 1,3 |
+| 60 | im Mittel 30 s | 0,10 | 0,52 | 1,19 | 0,03 | 2,0 |
+
+| Was | 0,1 CPU | 1 CPU | Grenze |
+|---|---|---|---|
+| Speicherspitze nach dem Aufwärmen, bis 60 Personen | 309 MB | 312 MB | 450 MB, eigene Grenze |
+| Start des Containers bis `/health`, drei Versuche | 15,8 bis 16,4 s | 1,8 bis 6,9 s | keine |
+| Start des Containers bis zur ersten Antwort | 24,2 bis 24,6 s | 2,6 bis 7,6 s | etwa 60 s (NFA-16) |
+| Größe des Images | 217 MB | 217 MB | keine |
+
+Beim Kaltstart auf Render kommen das Aufwecken durch Render und durch Neon dazu.
+
+Wie viele Personen gleichzeitig:
+
+- Die Rechenleistung reichte in der Messung für 60 Personen, die zwischen zwei Anfragen im Mittel 30 Sekunden lesen. Mehr wurde nicht gemessen.
+- Fragen alle ohne Pause, warten 20 Personen etwa 6 bis 9 Sekunden, plus Sprachmodell.
+- Im Betrieb greifen andere Grenzen früher: 10 Fragen und Suchen je Minute und Adresse sowie 150 Modellaufrufe am Tag für alle zusammen. Teilen sich viele eine Adresse, zum Beispiel in einem WLAN, gilt das Limit für alle gemeinsam. 20 Personen mit je 8 freien Fragen verbrauchen das Tageslimit.
+
+Ausfälle, geprüft in `load.yml` am Container und in `tests/integration/test_failures.py`:
+
+| Ausfall | Was Nutzer sehen | Danach |
+|---|---|---|
+| Datenbank fällt aus, auch unter Last, oder fehlt beim Start | Status 503, "Der Dienst ist gerade gestört"; auch Suche und Startseite gehen nicht, `/health` bleibt 200 | ohne Neustart wieder bereit, höchstens 1 s nach dem Start der Datenbank |
+| Modell nicht erreichbar, zu langsam oder mit unbrauchbarer Ausgabe | "Die Antwort konnte gerade nicht erzeugt werden", dazu Fundstellen; Suche geht | nächste Frage geht wieder |
+| Tageslimit leer | Hinweis auf das Kontingent, dazu Fundstellen; Suche geht | bis 00:00 UTC |
+| 20 Personen warten auf ein hängendes Modell | Suche und Seiten gehen für andere weiter | |
+
+Der Container lief bei allen diesen Ausfällen weiter, und die Testfrage stand nie im Log.
+
+Wiederholen: unter "Actions" den Workflow `load` starten, etwa 25 Minuten. `tools/load.py` nimmt nur Adressen auf dem eigenen Rechner an. Den echten Dienst nie so belasten.
+
 **Noch nicht gemessen oder geübt**
 
 | Was | Woher es kommt |
 |---|---|
-| Speicherspitze, Image-Größe, Kaltstart des ganzen Dienstes | AP-7.2, [ADR-0010](adr/0010-hosting-on-render-and-neon.md) |
+| Kaltstart, Speicher und Antwortzeit auf Render selbst, mit Neon und echtem Modell | nach der ersten Auslieferung |
 | Dauer von Zurückrollen und Neuaufbau | Notfallübung, AP-7.15 |
-| Verhalten bei 5, 10 und 20 gleichzeitigen Nutzern | AP-5.2 und AP-7.16 |
 | Neurons je Antwort und daraus das Tageslimit | AP-6.10 und AP-6.11 |
 | Prüfung der Tarife in den eigenen Konten | vor der ersten Auslieferung |
 | Sentry im eigenen Konto und der Testfehler | vor der ersten Auslieferung |
