@@ -24,6 +24,8 @@ from fundstelle.bootstrap import (
     build_repository,
     build_search_service,
     prune_query_log,
+    refresh_role,
+    set_up_role,
 )
 from fundstelle.config import Environment, Settings, check_startup, load_settings
 from fundstelle.console import expected_errors
@@ -81,8 +83,14 @@ def main(
 def upgrade() -> None:
     """Migrationen ausführen (im Hauptordner des Projekts)."""
     with expected_errors():
-        load_settings()
+        settings = load_settings()
         command.upgrade(Config("alembic.ini"), "head")
+        refreshed = refresh_role(settings)
+    typer.echo(
+        "Rechte der Rolle fundstelle_app gesetzt"
+        if refreshed
+        else "Hinweis: Die Rolle fundstelle_app fehlt. Anlegen: 'fundstelle db app-role'"
+    )
 
 
 @app.command()
@@ -542,3 +550,15 @@ def _format_report(report: AnswerReport) -> str:
 
 def _utc(moment: datetime) -> str:
     return f"{moment.astimezone(UTC):%d.%m.%Y %H:%M} UTC"
+
+
+@db.command("app-role")
+def app_role() -> None:
+    """Eingeschränkte Rolle des Dienstes einrichten (mit der Eigentümerrolle verbunden).
+
+    Das Passwort steht in FUNDSTELLE_APP_ROLE_PASSWORD. Der Befehl lässt sich wiederholen,
+    zum Beispiel für ein neues Passwort.
+    """
+    with expected_errors():
+        count = set_up_role(load_settings())
+    typer.echo(f"Rolle fundstelle_app eingerichtet, Rechte für {count} Tabellen gesetzt")

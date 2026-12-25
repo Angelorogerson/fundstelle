@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Engine, create_engine
 
 from fundstelle.adapters.content.yaml_catalog import YamlCatalog
+from fundstelle.adapters.db.app_role import refresh_app_role, set_up_app_role
 from fundstelle.adapters.db.lexical import SqlLexicalSearch, temporary_search
 from fundstelle.adapters.db.query_log import SqlQueryLog
 from fundstelle.adapters.db.reports import SqlReportRepository
@@ -298,3 +299,16 @@ def build_rate_counter(settings: Settings) -> "RateCounter":
     return SqlRateCounter(
         _engine(settings), MemoryRateCounter().hit, limit=settings.rate_limit_per_min
     )
+
+
+def set_up_role(settings: Settings) -> int:
+    """Set up the restricted role of the service; return the number of its tables."""
+    password = settings.app_role_password.get_secret_value()
+    if not password:
+        raise ConfigurationError("FUNDSTELLE_APP_ROLE_PASSWORD fehlt")
+    return set_up_app_role(_engine(settings), password)
+
+
+def refresh_role(settings: Settings) -> bool:
+    """Set the rights of this role again, as after a migration; False if it does not exist."""
+    return refresh_app_role(_engine(settings))

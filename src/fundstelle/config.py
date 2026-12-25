@@ -94,6 +94,8 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     query_log_retention_days: int = Field(default=30, gt=0)
     sentry_dsn: SecretStr = SecretStr("")
+    # Read by `fundstelle db app-role` only, never by the running service
+    app_role_password: SecretStr = SecretStr("")
 
     @model_validator(mode="after")
     def _question_bounds(self) -> Self:
