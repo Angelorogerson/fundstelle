@@ -186,7 +186,10 @@ class AskService:
         )
         if should_abstain(signals_of(found.hits), self._thresholds):
             return abstained
-        context = select_context(found.sections, self._context_sections, self._context_chars)
+        # Only from the shown hits, so a reader can see everything the model was given.
+        context = select_context(
+            found.sections[:_SHOWN_HITS], self._context_sections, self._context_chars
+        )
         if not context:
             return abstained
         if blocked := [item.section for item in context if self._is_blocked(item.section)]:
