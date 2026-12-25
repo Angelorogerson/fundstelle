@@ -24,6 +24,8 @@ Ohne genannten Paragrafen enthält sich Fundstelle, wenn beides zutrifft:
 | 0,87 / 0,10, Vorschlag der Regel | 4 von 14 | 2 von 52 |
 | 0,88 / 0,10 | 6 von 14 | 3 von 52 |
 
+Nachgemessen am selben Tag mit der ONNX-Datei der Urheber (ADR-0005): Das gewählte Paar liefert dieselben Werte, der Vorschlag der Regel fällt auf 2 bis 3 richtige bei 2 falschen Enthaltungen zurück.
+
 **Warum nicht der Vorschlag der Regel**
 
 Die vorher festgelegte Regel erlaubt bis zu 5 Prozent falsche Enthaltungen und nimmt darunter das Paar mit den meisten richtigen. Davon weicht diese Entscheidung ab:
