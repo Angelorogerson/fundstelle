@@ -21,6 +21,7 @@ dependencies = [
     "python-multipart>=0.0.37",
     "pyyaml>=6.0.5",
     "sentencepiece>=0.2.3",
+    "sentry-sdk>=3.1.0",
     "sqlalchemy>=2.0",
     "typer>=0.15",
     "uvicorn>=0.58.0",
@@ -30,6 +31,9 @@ dependencies = [
 fundstelle = "fundstelle.cli:app"
 
 [dependency-groups]
+contract = [
+    "schemathesis>=4.36.5",
+]
 dev = [
     "hypothesis>=6.178.0",
     "import-linter>=2.1",
@@ -40,6 +44,10 @@ dev = [
     "respx>=0.23.1",
     "ruff>=0.8",
     "types-pyyaml>=6.0.12.20261223",
+]
+e2e = [
+    "axe-playwright-python>=0.1.10",
+    "pytest-playwright>=0.10.0",
 ]
 
 [build-system]
@@ -70,6 +78,8 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Need tools of their own: uv run --group contract pytest tests/contract, --group e2e for tests/e2e
+norecursedirs = [".*", "contract", "e2e"]
 addopts = "-ra --strict-markers"
 
 [tool.coverage.run]
