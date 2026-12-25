@@ -9,7 +9,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Self
 
-from pydantic import Field, SecretStr, ValidationError, model_validator
+from pydantic import Field, HttpUrl, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PREFIX = "FUNDSTELLE_"
@@ -91,9 +91,18 @@ class Settings(BaseSettings):
     blocked_sections: str = ""
     min_question_chars: int = Field(default=8, gt=0)
     max_question_chars: int = Field(default=500, gt=0)
+    # Shown in the imprint and the privacy notice; not in the repository, because it is public
+    operator_name: str = ""
+    operator_address: str = ""
+    operator_email: str = ""
+    # Shows a warning on every page until the new version has been ingested
+    newer_version_url: HttpUrl | None = None
+
     log_level: str = "INFO"
     query_log_retention_days: int = Field(default=30, gt=0)
     sentry_dsn: SecretStr = SecretStr("")
+    # Read by `fundstelle db app-role` only, never by the running service
+    app_role_password: SecretStr = SecretStr("")
 
     @model_validator(mode="after")
     def _question_bounds(self) -> Self:

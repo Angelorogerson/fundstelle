@@ -7,7 +7,7 @@
   let firstQuestion = true;
   let coldStartTimer;
 
-  const asksQuestion = (event) => event.detail.requestConfig.verb === "post";
+  const asksQuestion = (event) => event.detail.requestConfig.path === "/ask";
 
   document.addEventListener("htmx:beforeSend", (event) => {
     byId("unreachable").hidden = true;

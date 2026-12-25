@@ -21,6 +21,7 @@ LIMITED = frozenset(
         ("POST", "/api/v1/reports"),
         ("POST", "/ask"),
         ("GET", "/search"),
+        ("POST", "/reports"),
     }
 )
 _WINDOW_SECONDS = 60

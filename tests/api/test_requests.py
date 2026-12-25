@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
 from fundstelle.api.app import create_app
+from fundstelle.api.logs import JsonFormatter
 from fundstelle.config import Settings
 from fundstelle.domain.answer import Answer
 from tests.api.standins import ANSWERED, QUESTION, FakeAsk, FakeSearch, services
@@ -194,3 +195,23 @@ def test_twenty_requests_at_once(make_app: Callable[..., FastAPI]) -> None:
     assert [response.status_code for response in responses] == [200] * 20
     assert [response.headers["x-request-id"] for response in responses] == ids
     assert sorted(call[2] for call in ask.calls) == sorted(ids)
+
+
+def test_failing_log_line_does_not_print_the_exception(
+    make_client: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:  # T-S-07
+    def fail(self: object, record: object) -> str:
+        raise TypeError("cannot be written")
+
+    client = make_client()
+    monkeypatch.setattr(JsonFormatter, "format", fail)
+    try:
+        raise ValueError("Bekomme ich wegen meiner Krankheit mehr Zeit?")
+    except ValueError:
+        logging.getLogger("fundstelle").exception("failed")
+    printed = capsys.readouterr()
+    assert "Krankheit" not in printed.out + printed.err
+    assert "log_line_failed" in printed.err
+    assert client.get("/health").status_code == 200

@@ -37,13 +37,14 @@ Normale Werte im Betrieb:
 | Variable | Wert |
 |---|---|
 | `FUNDSTELLE_ENV` | `production` |
-| `FUNDSTELLE_DATABASE_URL` | Neon, beginnt mit `postgresql+psycopg://`, endet mit `sslmode=require` |
+| `FUNDSTELLE_DATABASE_URL` | Neon mit der Rolle `fundstelle_app`, beginnt mit `postgresql+psycopg://`, endet mit `sslmode=require` |
 | `FUNDSTELLE_LLM_MODE` | `replay` |
 | `FUNDSTELLE_LLM_FALLBACK_MODE` | `openai_compat` |
 | `FUNDSTELLE_LLM_API_BASE`, `FUNDSTELLE_LLM_API_MODEL`, `FUNDSTELLE_LLM_API_KEY` | Zugang zu Cloudflare Workers AI |
 | `FUNDSTELLE_LLM_DAILY_LIMIT` | `150`, nach der Messung des Modells anpassen |
 | `FUNDSTELLE_EMBEDDING_BACKEND` | `onnx` |
 | `FUNDSTELLE_RATE_LIMIT_SECRET` | langer Zufallswert, ohne ihn startet der Dienst nicht |
+| `FUNDSTELLE_OPERATOR_NAME`, `FUNDSTELLE_OPERATOR_ADDRESS`, `FUNDSTELLE_OPERATOR_EMAIL` | deine Angaben für Impressum und Datenschutzerklärung |
 | `FUNDSTELLE_BLOCKED_SECTIONS` | leer |
 | `FUNDSTELLE_SENTRY_DSN` | Adresse des Sentry-Projekts |
 
@@ -104,13 +105,13 @@ Wurde die Datenbank erst in den letzten 6 Stunden beschädigt, zuerst in der [Ne
 Vorbereitung:
 
 - Ein eigener Rechner mit dem Repository auf dem Stand des laufenden Releases. Render bietet im kostenlosen Tarif keine Shell.
-- Eine Datei `.env.production` im Hauptordner mit `FUNDSTELLE_DATABASE_URL` und `FUNDSTELLE_EMBEDDING_BACKEND=onnx`. Git ignoriert sie. Ohne `--env-file .env.production` arbeiten alle Befehle mit der lokalen Datenbank. Eine in der Shell gesetzte Variable gleichen Namens hat Vorrang.
+- Eine Datei `.env.production` im Hauptordner mit `FUNDSTELLE_DATABASE_URL` (Eigentümerrolle), `FUNDSTELLE_APP_ROLE_PASSWORD` und `FUNDSTELLE_EMBEDDING_BACKEND=onnx`. Git ignoriert sie. Ohne `--env-file .env.production` arbeiten alle Befehle mit der lokalen Datenbank. Eine in der Shell gesetzte Variable gleichen Namens hat Vorrang.
 - Ist die alte Datenbank noch lesbar: Meldungen mit `reports list --all` ansehen und notieren.
 
 Schritte:
 
 1. In Neon ein neues Projekt in der Region Frankfurt anlegen. Die Region lässt sich später nicht ändern.
-2. Verbindungszeichenkette in `.env.production` eintragen. Der Anfang muss `postgresql+psycopg://` lauten, Neon zeigt `postgresql://`.
+2. Verbindungszeichenkette der Eigentümerrolle in `.env.production` eintragen. Der Anfang muss `postgresql+psycopg://` lauten, Neon zeigt `postgresql://`.
 3. Datenbank füllen. Das Skript legt die Tabellen an, liest die Ordnung ein, berechnet die Vektoren und vergleicht alle Abschnitte mit dem Stand im Repository:
 
 ```
@@ -119,7 +120,13 @@ uv run --env-file .env.production python tools/rebuild_db.py
 
 Eine Datenbank mit Inhalt lehnt es ab.
 
-4. Kontrolle:
+4. Rolle des Dienstes einrichten (Abschnitt Getrennte Rollen):
+
+```
+uv run --env-file .env.production fundstelle db app-role
+```
+
+5. Kontrolle:
 
 ```
 uv run --env-file .env.production fundstelle documents
@@ -128,11 +135,39 @@ uv run --env-file .env.production fundstelle search "Wie oft darf ich eine Prüf
 
 `documents` muss `rpo-2026` mit 138 Abschnitten als aktiv zeigen, `search` muss Treffer liefern.
 
-5. `FUNDSTELLE_DATABASE_URL` in Render ersetzen, "Save and deploy".
-6. `/ready`, eine Beispielfrage und eine eigene Frage prüfen.
-7. Erst wenn Schritt 6 gelungen ist, das alte Neon-Projekt löschen. Es enthält noch das Protokoll. Das Löschen ist endgültig.
+6. `FUNDSTELLE_DATABASE_URL` in Render ersetzen, und zwar durch die Zeichenkette von `fundstelle_app`. "Save and deploy".
+7. `/ready`, eine Beispielfrage und eine eigene Frage prüfen.
+8. Das GitHub Secret `MIGRATE_DATABASE_URL` durch die neue Zeichenkette der Eigentümerrolle ersetzen.
+9. Erst wenn Schritt 7 gelungen ist, das alte Neon-Projekt löschen. Es enthält noch das Protokoll. Das Löschen ist endgültig.
 
-Getrennte Rollen: Vorgesehen ist, dass der Dienst sich mit der eingeschränkten Rolle `fundstelle_app` verbindet und nur Migrationen und Einlesen die Eigentümerrolle nutzen (AP-7.9). Sobald das gebaut ist, gehört in Schritt 5 die Zeichenkette von `fundstelle_app`.
+**Getrennte Rollen**
+
+Zwei Rollen greifen auf die Datenbank zu:
+
+| Rolle | Wer sie nutzt | Wo die Zeichenkette steht |
+|---|---|---|
+| Eigentümerrolle, bei Neon meist `neondb_owner` | Migrationen und alle Befehle von Hand | `.env.production` und GitHub Secret `MIGRATE_DATABASE_URL` |
+| `fundstelle_app` | nur der laufende Dienst | `FUNDSTELLE_DATABASE_URL` in Render |
+
+`fundstelle_app` liest Dokumente, Abschnitte und Vektoren. Schreiben darf sie nur in Protokoll, Meldungen und Zähler. Sie kann keine Tabellen anlegen und keine Ordnung ändern. Befehle wie `ingest`, `index` oder `documents activate` scheitern mit ihr.
+
+Einrichten:
+
+1. Ein Passwort erzeugen und in `.env.production` als `FUNDSTELLE_APP_ROLE_PASSWORD` eintragen. Es braucht mindestens 24 Zeichen, nur Buchstaben, Ziffern, `-` und `_`:
+
+```
+uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+2. `uv run --env-file .env.production fundstelle db app-role` ausführen. Die Tabellen müssen schon da sein.
+3. In der Zeichenkette der Eigentümerrolle Name und Passwort durch `fundstelle_app` und das neue Passwort ersetzen. Das Ergebnis gehört in `FUNDSTELLE_DATABASE_URL` bei Render. Das Passwort selbst braucht Render nicht als eigene Variable.
+
+Zu beachten:
+
+- Die Rolle nie in der Neon-Konsole anlegen. Dort bekommt sie fast alle Rechte ([Neon, Rollen](https://neon.com/docs/manage/roles), geprüft am 25.12.2026). Der Befehl erkennt das und bricht ab. Dann die Rolle in der Konsole löschen und den Befehl wiederholen.
+- Neue Tabellen: `fundstelle db upgrade` setzt die Rechte nach den Migrationen neu, also auch bei jedem Release.
+- Neues Passwort: eintragen, Schritt 2 und 3 wiederholen. Bis Render neu gestartet ist, kann der Dienst keine neue Verbindung öffnen.
+- Staging braucht ein eigenes Passwort. Nach dem Anlegen des Neon-Branch dort `fundstelle db app-role` mit einem anderen Wert ausführen.
 
 **Einmal einrichten**
 
@@ -142,12 +177,19 @@ Vor dem ersten Release. Alles davon braucht deine eigenen Konten:
 2. In dieser Umgebung zwei Secrets setzen:
    - `MIGRATE_DATABASE_URL`: Zeichenkette der Eigentümerrolle bei Neon, Anfang `postgresql+psycopg://`
    - `RENDER_DEPLOY_HOOK`: Adresse aus Render, "Settings", "Deploy Hook"
-3. Bei Render einen Dienst aus einem vorhandenen Image anlegen ("Existing Image", `ghcr.io/angelorogerson/fundstelle`), kostenloser Tarif, Region Frankfurt. So läuft genau das geprüfte Image. Das Image entsteht mit dem ersten Tag.
+3. Bei Render einen Dienst aus einem vorhandenen Image anlegen ("Existing Image", `ghcr.io/angelorogerson/fundstelle`), kostenloser Tarif, Region Frankfurt. So läuft genau das geprüfte Image. Das Image entsteht mit dem ersten Tag. Als `FUNDSTELLE_DATABASE_URL` die Zeichenkette von `fundstelle_app` eintragen, nicht die der Eigentümerrolle (Abschnitt Getrennte Rollen).
 4. Das Paket `fundstelle` bei GitHub öffentlich schalten, sonst kann Render es nicht laden.
 5. "Settings", "Pages": Branch `gh-pages` wählen, sobald das erste Release ihn angelegt hat.
 6. Die Repository-Variable `PUBLIC_URL` auf die Adresse des Dienstes setzen. Ohne sie werden Auslieferung und Überwachung übersprungen.
 
-Vor dem ersten Tag außerdem klären: die Lizenz der ONNX-Datei ([Lizenzen](licenses.md)).
+**Rechtstexte freigeben**
+
+Impressum, Datenschutzerklärung und Nutzungshinweise stehen in `data/legal/`. Solange einer davon ein Entwurf ist, startet der Dienst mit `FUNDSTELLE_ENV=production` nicht.
+
+1. Text lesen und die offenen Punkte im letzten Abschnitt klären.
+2. Alle übrigen Platzhalter `<…>` ersetzen. Name, Anschrift und E-Mail bleiben stehen, sie kommen aus den Variablen `FUNDSTELLE_OPERATOR_…`. So landet deine Anschrift nicht in der öffentlichen Git-Historie.
+3. Die erste Zeile ("Entwurf zur Freigabe …") und den letzten Abschnitt löschen. Das ist die Freigabe.
+4. Wie jede Änderung über einen Pull Request und ein Release ausliefern.
 
 **Ein Release ausliefern**
 
@@ -163,7 +205,8 @@ Zuerst widerrufen, dann aufräumen:
 | Schlüssel | Wo erneuern |
 |---|---|
 | Token von Cloudflare | Cloudflare-Dashboard, altes Token löschen, neues nur mit Recht für Workers AI |
-| Passwort der Datenbank | Neon-Konsole, Passwort der Rolle zurücksetzen |
+| Passwort von `fundstelle_app` | neues Passwort in `.env.production`, `fundstelle db app-role` ausführen |
+| Passwort der Eigentümerrolle | Neon-Konsole, Passwort der Rolle zurücksetzen, danach `.env.production` und das GitHub Secret `MIGRATE_DATABASE_URL` ersetzen |
 | Deploy-Hook | Render, "Settings", "Regenerate hook", danach das GitHub Secret `RENDER_DEPLOY_HOOK` ersetzen |
 | `FUNDSTELLE_RATE_LIMIT_SECRET` | neuen Zufallswert setzen, die Zähler beginnen neu |
 
@@ -206,18 +249,65 @@ Fällt ein Tarif weg:
 - `monitor.yml` ruft viermal täglich `/health` auf und einmal täglich zusätzlich `/ready` und eine freie Frage. Beim zweiten Fehlschlag schlägt der Lauf fehl und GitHub schickt eine E-Mail. Ein Ausfall soll nach höchstens 8 Stunden auffallen.
 - In öffentlichen Repositories schaltet GitHub zeitgesteuerte Workflows nach [60 Tagen ohne Aktivität](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) ab. Dann kommt auch keine Warnung mehr.
 - Die Nachricht geht an das Konto, das den Zeitplan im Workflow zuletzt geändert hat.
+- Fehler im Programm meldet der Dienst an Sentry, sobald `FUNDSTELLE_SENTRY_DSN` gesetzt ist. Ohne die Variable stehen sie nur in den Logs von Render.
+
+**Sentry einrichten**
+
+Beschreibung der Oberfläche nach der Dokumentation von Sentry vom 25.12.2026, noch nicht im eigenen Konto ausprobiert.
+
+1. Bei [sentry.io](https://sentry.io) ein Konto und eine Organisation anlegen. Unter "Data Storage Location" die EU wählen. Das lässt sich [später nicht ändern](https://docs.sentry.io/organization/data-storage-location/).
+2. Den Vertrag zur Auftragsverarbeitung annehmen ([Übersicht der Verarbeitungen](legal/verarbeitungen.md)).
+3. Ein Projekt für Python anlegen. Seine Adresse (DSN) steht in den Einstellungen des Projekts unter "Client Keys (DSN)". Sie muss [`.ingest.de.sentry.io`](https://docs.sentry.io/security-legal-pii/security/ip-ranges/) enthalten. Sonst speichert die Organisation nicht in der EU: neue Organisation anlegen.
+4. In den Einstellungen der Organisation unter "Security & Privacy" das Speichern von IP-Adressen ausschalten. Fundstelle schickt keine, das ist die zweite Sicherung.
+5. Unter "Monitors", "Alerts" eine Regel anlegen, die bei jedem neuen Problem eine E-Mail schickt.
+6. Den Alarm einmal testen: Die Adresse in `.env.production` eintragen und einen Testfehler schicken.
+
+```
+uv run --env-file .env.production fundstelle test-alarm
+```
+
+In Sentry muss nach kurzer Zeit `RehearsalError` erscheinen, Umgebung `local`. Dazu kommt die E-Mail. Danach das Problem in Sentry als gelöst markieren, sonst meldet sich der nächste Test nicht mehr.
+
+7. Genau diese Adresse in Render eintragen, "Save and deploy". Ist sie keine gültige Adresse, startet der Dienst nicht und die Meldung nennt die Variable. Einen Tippfehler im Schlüssel bemerkt er nicht.
+
+Was gesendet wird: Art des Fehlers und seiner Ursachen, Stelle im Programm (Datei, Modul, Funktion, Zeile), Anfragekennung, Version, Umgebung und Zeitpunkt. Nicht gesendet werden Frage, Antwort, IP-Adresse, Kopfzeilen, Cookies, die aufgerufene Adresse, der Text der Fehlermeldung und der Name des Servers. Mehr lässt der Code nicht zu, und ein Test prüft es (T-S-11). Aufzeichnung von Abläufen und Logs bleibt aus, auch wenn Sentry sie empfiehlt.
+
+Was ankommt: unerwartete Fehler und Ausfälle der Datenbank. Ein gestörter Modellanbieter oder ein leeres Kontingent ist kein Programmfehler und steht in der Wochenübersicht. Mit der Anfragekennung findest du die Zeile dazu in den Logs von Render.
+
+**Wochenübersicht**
+
+Einmal in der Woche am eigenen Rechner:
+
+```
+uv run --env-file .env.production fundstelle stats weekly
+```
+
+Sie zeigt die letzten sieben vollen Tage nach UTC: Fragen und Modellaufrufe je Tag, erreichte Tageslimits, Zustände, Gründe der Enthaltungen, Fehler, Zeiten, entfernte Aussagen, häufige Abschnitte und Meldungen nach Grund. Mit `--weeks 4` reicht sie vier Wochen zurück, mit `--json` kommt sie als JSON.
+
+- Fragen und ihre Prüfsummen zeigt sie nie. Bei weniger als fünf Fragen zu einem Abschnitt steht "unter 5", im JSON `null`.
+- Die Abschnitte sind die gefundenen, nicht die zitierten. Zitate stehen nicht im Protokoll.
+- Aufgezeichnete Beispielantworten zählen mit und brauchen fast keine Zeit. Der Median des Sprachmodells kann deshalb zu gut aussehen.
+- Das Tageslimit liest der Befehl aus `.env.production`. Weicht der Wert in Render von 150 ab, `FUNDSTELLE_LLM_DAILY_LIMIT` auch dort eintragen.
+- Anfragen, die mit 500 oder 503 enden, stehen nicht im Protokoll, sondern in Sentry.
+
+Einen Workflow gibt es dafür absichtlich nicht. Er bräuchte einen Zugang zur Datenbank bei GitHub, und seine Ausgabe wäre öffentlich wie das Repository.
 
 **Jeden Monat, etwa zwei Stunden (Schätzung)**
 
 - Seite öffnen, eine Beispielfrage und eine eigene Frage stellen, eine Fundstelle öffnen.
 - Offene Meldungen ansehen (`reports list`).
 - Sentry ansehen.
+- Übersicht der letzten vier Wochen ansehen (`stats weekly --weeks 4`): Enthaltungen, Fehler und Tage am Tageslimit.
 - Verbrauch ansehen: Render-Stunden (Warnung ab 600), CU-Stunden bei Neon (Warnung ab 80), Neurons bei Cloudflare.
 - Prüfen, ob `monitor` unter "Actions" aktiv ist und zuletzt gelaufen ist.
 - Pull Requests von Dependabot prüfen und mergen.
 - Tarifseiten ansehen und das Prüfdatum in diesem Dokument ändern.
 
-Das Protokoll wird bei jedem Start auf 30 Tage gekürzt. Von Hand: `uv run --env-file .env.production fundstelle log prune`.
+Der Dienst löscht bei jedem Start und danach täglich: Einträge des Protokolls nach 30 Tagen, erledigte Meldungen 30 Tage nach dem Abschluss. Offene Meldungen bleiben, bis `fundstelle reports close NUMMER` sie abschließt. Im Log steht danach `housekeeping_done` mit der Zahl der gelöschten Zeilen, bei einem Fehler `housekeeping_failed`. Von Hand: `uv run --env-file .env.production fundstelle log prune`.
+
+Die Zähler für das Limit je Minute braucht der Dienst nur wenige Minuten. Die erste Frage oder Suche einer neuen Minute löscht die alten. Schläft der Dienst, erledigt das der nächste Start. `monitor.yml` weckt ihn viermal am Tag. Ist `monitor` abgeschaltet und ruft niemand die Seite auf, bleiben die letzten Zähler liegen; dann `log prune` ausführen, der Befehl löscht sie mit.
+
+Fällt die Datenbank aus oder nimmt sie keine Schreibvorgänge an, zählt der Dienst bis zur nächsten Minute im Arbeitsspeicher weiter. Das Limit gilt also trotzdem. Im Log steht dann `rate_counter_failed`.
 
 **Jedes Semester, zu Beginn der Vorlesungszeit, vier bis sechs Stunden (Schätzung)**
 
@@ -229,13 +319,14 @@ Das Protokoll wird bei jedem Start auf 30 Tage gekürzt. Von Hand: `uv run --env
 
 Frist: 14 Tage. Ist sie bis dahin nicht eingelesen, Notbetrieb einschalten.
 
-1. Am selben Tag den Warnhinweis auf jeder Seite einschalten. `<Wie das geht, steht noch nicht fest.>`
+1. Am selben Tag den Warnhinweis auf jeder Seite einschalten. Dazu in Render `FUNDSTELLE_NEWER_VERSION_URL` auf die Adresse der neuen Fassung setzen, "Save and deploy".
 2. PDF und Quelle in `data/corpus/` ergänzen, neue Kennung `rpo-<Jahr>` vergeben.
 3. Lokal mit `ingest --dry-run` prüfen, dann einlesen und mit `sections` ansehen.
 4. `data/topics.yaml`, `data/terms.yaml` und Goldstandard anpassen, `content check` und `gold check` ausführen, messen. Ein neuer Bezugswert braucht einen eigenen Commit.
 5. Beispielfragen neu aufzeichnen (`fundstelle record`).
 6. In der Datenbank des Betriebs mit `ingest --no-activate` einlesen, dann `index`.
 7. Release ausliefern und direkt danach `fundstelle documents activate rpo-<Jahr>` ausführen.
+8. `FUNDSTELLE_NEWER_VERSION_URL` wieder leeren. Der Warnhinweis verschwindet.
 
 **Wann über Geld zu reden ist**
 
@@ -263,6 +354,7 @@ Repository, Berichte und Messungen bleiben. Lokal läuft Fundstelle ohne diese D
 | Verhalten bei 5, 10 und 20 gleichzeitigen Nutzern | AP-5.2 und AP-7.16 |
 | Neurons je Antwort und daraus das Tageslimit | AP-6.10 und AP-6.11 |
 | Prüfung der Tarife in den eigenen Konten | vor der ersten Auslieferung |
+| Sentry im eigenen Konto und der Testfehler | vor der ersten Auslieferung |
 | Komma als Trennzeichen bei mehreren gesperrten Paragrafen | beim Einbau der Sperre bestätigen |
 
 In der Notfallübung: Dienst anhalten und auf die Nachricht warten, Notbetrieb einschalten, einen Paragrafen sperren, zurückrollen, Datenbank neu aufbauen. Wo du nachdenken musst, dieses Dokument ergänzen.

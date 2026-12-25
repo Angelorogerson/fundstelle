@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime, timedelta, timezone
 
 from fundstelle.config import Settings
 from fundstelle.domain.answer import (
@@ -24,6 +24,7 @@ from fundstelle.domain.content import Contact, Topic
 from fundstelle.domain.errors import UnknownTopicError
 from fundstelle.domain.models import DocumentInfo, Retriever, SearchHit, Section, StoredDocument
 from fundstelle.domain.questions import checked_question
+from fundstelle.domain.reports import AnswerReport, ReportReason
 from fundstelle.services.container import Services
 
 QUESTION = "Wie oft darf ich eine Prüfung wiederholen?"
@@ -213,6 +214,53 @@ class FakeCatalog:
         ]
 
 
+class FakeReports:
+    """Knows the answers to the given requests and keeps reports like the table does."""
+
+    def __init__(self, *known: str, error: Exception | None = None) -> None:
+        self._known = known
+        self._error = error
+        self.stored: list[AnswerReport] = []
+
+    def add(self, request_id: str, reason: ReportReason) -> bool:
+        if self._error:
+            raise self._error
+        if request_id not in self._known:
+            return False
+        if (request_id, reason) not in [(r.request_id, r.reason) for r in self.stored]:
+            self.stored.append(report(len(self.stored) + 1, request_id, reason))
+        return True
+
+    def list_reports(self, *, include_closed: bool) -> list[AnswerReport]:
+        return [r for r in self.stored if include_closed or r.resolved_at is None]
+
+    def close(self, report_id: int) -> bool:
+        for index, found in enumerate(self.stored):
+            if found.id == report_id:
+                self.stored[index] = replace(found, resolved_at=datetime(2027, 1, 16, tzinfo=UTC))
+                return True
+        return False
+
+    def prune(self, days: int) -> int:
+        closed = [r for r in self.stored if r.resolved_at]
+        self.stored = [r for r in self.stored if not r.resolved_at]
+        return len(closed)
+
+
+def report(number: int, request_id: str, reason: ReportReason) -> AnswerReport:
+    return AnswerReport(
+        id=number,
+        created_at=datetime(2027, 1, 15, 13, 30, tzinfo=timezone(timedelta(hours=1))),
+        request_id=request_id,
+        reason=reason,
+        answer_status=AnswerStatus.ANSWERED,
+        section_ids=("rpo-2026:§23.1", "rpo-2026:§12.1"),
+        model="fake",
+        prompt_version="answer_v1",
+        resolved_at=None,
+    )
+
+
 def services(**parts: object) -> Services:
     """Stand-ins for all services; `parts` replaces some of them."""
     defaults = {
@@ -224,5 +272,6 @@ def services(**parts: object) -> Services:
         "embedder": FakeEmbedder(),
         "catalog": FakeCatalog(),
         "query_log": None,
+        "reports": FakeReports("c0ffee12"),
     }
     return Services(**defaults | parts)

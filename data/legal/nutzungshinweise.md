@@ -52,7 +52,7 @@ Unter jeder Antwort steht "Antwort melden". Die Meldung enthält deine Frage nic
 **Quellen und Lizenz**
 
 - Der Wortlaut der Ordnung stammt unverändert aus der [amtlichen Bekanntmachung](https://www.htwsaar.de/fileadmin/hochschule/organisation/verwaltung/Justiziariat/bekanntmachungen/RPO_20260714.pdf).
-- Der Programmcode steht unter der MIT-Lizenz und ist öffentlich: `<Adresse des Repositories>`. Für den Text der Ordnung gilt diese Lizenz nicht.
+- Der Programmcode steht unter der MIT-Lizenz und ist öffentlich: [github.com/Angelorogerson/fundstelle](https://github.com/Angelorogerson/fundstelle). Für den Text der Ordnung gilt diese Lizenz nicht.
 
 **Vor der Freigabe zu klären (nicht veröffentlichen)**
 

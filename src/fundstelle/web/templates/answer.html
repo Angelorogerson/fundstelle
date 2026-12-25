@@ -59,5 +59,8 @@
 {% endif %}
 
 <p>Hinweis: Keine verbindliche Auskunft. Maßgeblich ist der Originaltext.</p>
+{% if request_id and answer.status != "error" %}
+{% include "report_form.html" %}
+{% endif %}
 {% include "retrieval.html" %}
 <div id="section" aria-live="off"></div>

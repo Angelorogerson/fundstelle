@@ -6,6 +6,7 @@ exception is left out: a database error, for example, quotes the parameters of i
 
 import json
 import logging
+import sys
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from pathlib import Path
@@ -38,7 +39,9 @@ class _StdoutHandler(logging.Handler):
         try:
             print(self.format(record), flush=True)
         except Exception:
-            self.handleError(record)
+            # `handleError` would print the logged exception with its text, which may hold the
+            # question. The line itself cannot be printed, so nothing else is left to do.
+            print('{"event": "log_line_failed"}', file=sys.stderr)
 
 
 def configure(level: str) -> None:

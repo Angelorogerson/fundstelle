@@ -13,6 +13,7 @@ from fundstelle.domain.answer import (
     StatementKind,
 )
 from fundstelle.domain.models import Retriever
+from fundstelle.domain.reports import ReportReason
 
 NO_NUL = r"^[^\x00]*$"
 """PostgreSQL rejects this character in every text."""
@@ -189,3 +190,11 @@ class ReadyResponse(BaseModel):
     embedding_model: str
     embeddings_complete: Literal[True] = True
     llm_mode: str
+
+
+class ReportRequest(BaseModel):
+    # Refused instead of ignored, so that nobody sends text by accident.
+    model_config = ConfigDict(extra="forbid")
+
+    request_id: PlainText = Field(description="Header X-Request-ID der gemeldeten Antwort")
+    reason: ReportReason

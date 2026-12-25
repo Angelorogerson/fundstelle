@@ -51,15 +51,16 @@ ABSTAIN_TEXTS = {
 }
 _NO_ANSWER = "Die Antwort konnte gerade nicht erzeugt werden."
 _NO_QUOTA = (
-    "Freie Fragen sind pro Tag begrenzt, für heute ist das Kontingent aufgebraucht."
+    "Eigene Fragen sind pro Tag begrenzt, für heute ist das Kontingent aufgebraucht."
     " Die Beispielfragen funktionieren immer."
 )
+_RECORDINGS_ONLY = "Zurzeit beantwortet Fundstelle nur die Beispielfragen."
 ERROR_TEXTS = {
     ErrorCode.MODEL_UNAVAILABLE: _NO_ANSWER,
     ErrorCode.MODEL_TIMEOUT: _NO_ANSWER,
     ErrorCode.INVALID_MODEL_OUTPUT: _NO_ANSWER,
     ErrorCode.QUOTA_EXHAUSTED: _NO_QUOTA,
-    ErrorCode.NO_RECORDING: _NO_QUOTA,
+    ErrorCode.NO_RECORDING: _RECORDINGS_ONLY,
 }
 _HITS_TO_READ = 5
 _PATH = re.compile(r"§(?P<number>\w+)(?:\.(?P<paragraph>\w+))?(?:~(?P<part>\d+))?")

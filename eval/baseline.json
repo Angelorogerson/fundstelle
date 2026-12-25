@@ -5,9 +5,9 @@
   "gold_version": 1,
   "metrics": {
     "recall_at_5": 0.8365,
-    "mrr_at_10": 0.6516
+    "mrr_at_10": 0.6550
   },
   "tolerance": 0.02,
-  "run_id": "2026-12-24T22-29-07Z_hybrid_dev_e5-small",
-  "updated_at": "2026-12-24"
+  "run_id": "2026-12-25T14-20-57Z_hybrid_dev_r1",
+  "updated_at": "2026-12-25"
 }

@@ -117,3 +117,33 @@ class LlmUsageRow(Base):
     day: Mapped[date] = mapped_column(primary_key=True)
     provider: Mapped[str] = mapped_column(Text, primary_key=True)
     requests: Mapped[int]
+
+
+class AnswerReportRow(Base):
+    """A report on an answer. It holds neither a question nor any other typed text (NFA-10)."""
+
+    __tablename__ = "answer_reports"
+    __table_args__ = (UniqueConstraint("request_id", "reason"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=text("now()")
+    )
+    request_id: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(Text)
+    answer_status: Mapped[str] = mapped_column(Text)
+    section_ids: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    model: Mapped[str | None] = mapped_column(Text)
+    prompt_version: Mapped[str | None] = mapped_column(Text)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RateCounterRow(Base):
+    """Requests of one client in one minute, without its address (NFA-10)."""
+
+    __tablename__ = "rate_counters"
+
+    # The time comes first, so that the primary key also serves the deletion of old rows.
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    client_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    requests: Mapped[int]

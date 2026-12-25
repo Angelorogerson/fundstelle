@@ -73,14 +73,24 @@ def test_searching_and_asking_share_the_limit(watch: Watch, counter: SpyCounter)
     for _ in range(2):
         assert ask(client) == 200
         assert client.get("/api/v1/search", params={"q": "Frist"}).status_code == 200
-        # Not built yet or built by another package, but already counted.
-        assert client.post("/api/v1/reports").status_code == 404
+        assert client.post("/api/v1/reports").status_code == 415
+        # The pages are built by another package, but already counted.
         assert client.post("/ask").status_code == 404
         assert client.get("/search").status_code == 404
     assert client.get("/search").status_code == 429
     assert ask(client) == 429
     for path in ("/health", "/ready", "/api/v1/topics", "/api/v1/documents"):
         assert client.get(path).status_code == 200
+
+
+def test_reports_share_the_limit(watch: Watch, counter: SpyCounter) -> None:
+    client = TestClient(make_app(watch, counter))
+    report = {"request_id": "c0ffee12", "reason": "wrong"}
+    for _ in range(5):
+        assert client.post("/api/v1/reports", json=report).status_code == 202
+        assert client.post("/reports").status_code == 404
+    assert client.post("/api/v1/reports", json=report).status_code == 429
+    assert client.post("/reports").status_code == 429
 
 
 def test_page_for_people_keeps_retry_after(watch: Watch, counter: SpyCounter) -> None:

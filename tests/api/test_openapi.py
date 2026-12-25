@@ -22,6 +22,7 @@ PATHS = {
     "/api/v1/search": "get",
     "/api/v1/documents": "get",
     "/api/v1/sections/{section_id}": "get",
+    "/api/v1/reports": "post",
     "/health": "get",
     "/ready": "get",
 }
@@ -50,6 +51,9 @@ def test_problems_are_described(spec: dict[str, dict]) -> None:
     assert set(responses) == {"200", "413", "415", "422", "429", "500", "503"}
     for path, method in PATHS.items():
         for status, response in spec["paths"][path][method]["responses"].items():
+            if status == "202":
+                assert "content" not in response
+                continue
             expected = "application/json" if status == "200" else "application/problem+json"
             assert list(response["content"]) == [expected]
     assert "HTTPValidationError" not in spec["components"]["schemas"]
@@ -58,6 +62,9 @@ def test_problems_are_described(spec: dict[str, dict]) -> None:
 def check(spec: dict[str, dict], path: str, response: object) -> None:
     documented = spec["paths"][path][PATHS[path]]["responses"][str(response.status_code)]
     assert response.status_code != 500
+    if response.status_code == 202:
+        assert response.content == b""
+        return
     assert response.headers["content-type"] in documented["content"]
 
 
@@ -67,6 +74,20 @@ def test_any_body(client: TestClient, spec: dict[str, dict], body: object) -> No
     content = json.dumps(body).encode()  # keeps NaN and lone surrogates
     headers = {"Content-Type": "application/json"}
     check(spec, "/api/v1/ask", client.post("/api/v1/ask", content=content, headers=headers))
+
+
+@quick
+@given(
+    body=JSON
+    | st.fixed_dictionaries(
+        {"request_id": st.just("c0ffee12") | st.text(), "reason": st.just("wrong") | JSON},
+        optional={"comment": JSON},
+    )
+)
+def test_any_report(client: TestClient, spec: dict[str, dict], body: object) -> None:
+    content = json.dumps(body).encode()
+    headers = {"Content-Type": "application/json"}
+    check(spec, "/api/v1/reports", client.post("/api/v1/reports", content=content, headers=headers))
 
 
 @quick

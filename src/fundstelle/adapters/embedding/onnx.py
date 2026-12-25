@@ -47,16 +47,19 @@ class OnnxModel:
     pooling: Pooling
     query_prefix: str = ""
     passage_prefix: str = ""
+    file: str = "onnx/model_quantized.onnx"
 
 
 MODELS = {
     "intfloat/multilingual-e5-small": OnnxModel(
-        repository="Xenova/multilingual-e5-small",
-        revision="761b726dd34fb83930e26aab4e9ac3899aa1fa78",
-        model_sha256="f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193",
+        # The file of the authors, under the licence of the model (MIT)
+        repository="intfloat/multilingual-e5-small",
+        revision="614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        model_sha256="dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
         pooling=Pooling.MEAN,
         query_prefix="query: ",
         passage_prefix="passage: ",
+        file="onnx/model_qint8_avx512_vnni.onnx",
     ),
     "intfloat/multilingual-e5-base": OnnxModel(
         repository="Xenova/multilingual-e5-base",
@@ -94,11 +97,14 @@ class OnnxEmbedder:
     def _session(self) -> Any:
         options = onnxruntime.SessionOptions()
         options.enable_cpu_mem_arena = False  # less memory for slightly more time
+        # One question is short. Several threads wait for each other in a loop, and that uses
+        # up the 0.1 CPU of the hosting: up to 5.8 s instead of 0.2 s per question (ADR-0005).
+        options.intra_op_num_threads = 1
         return onnxruntime.InferenceSession(
             _download(
                 self._model.repository,
                 self._model.revision,
-                "onnx/model_quantized.onnx",
+                self._model.file,
                 self._model.model_sha256,
             ),
             options,
