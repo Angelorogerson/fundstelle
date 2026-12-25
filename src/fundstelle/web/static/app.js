@@ -7,7 +7,7 @@
   let firstQuestion = true;
   let coldStartTimer;
 
-  const asksQuestion = (event) => event.detail.requestConfig.verb === "post";
+  const asksQuestion = (event) => event.detail.requestConfig.path === "/ask";
 
   document.addEventListener("htmx:beforeSend", (event) => {
     byId("unreachable").hidden = true;
@@ -48,20 +48,4 @@
       event.target.form.requestSubmit();
     }
   });
-})();
-
-// A report is sent like a question, but the answer has to stay visible meanwhile. So these
-// events stop here, before they reach the listeners above.
-(() => {
-  for (const name of ["htmx:beforeSend", "htmx:afterRequest"]) {
-    document.addEventListener(
-      name,
-      (event) => {
-        if (event.detail.requestConfig.path !== "/reports") return;
-        event.stopPropagation();
-        if (name === "htmx:beforeSend") document.getElementById("unreachable").hidden = true;
-      },
-      true,
-    );
-  }
 })();
