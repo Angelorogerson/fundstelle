@@ -12,6 +12,7 @@ from sqlalchemy import Engine, create_engine
 from fundstelle.adapters.content.yaml_catalog import YamlCatalog
 from fundstelle.adapters.db.lexical import SqlLexicalSearch, temporary_search
 from fundstelle.adapters.db.query_log import SqlQueryLog
+from fundstelle.adapters.db.reports import SqlReportRepository
 from fundstelle.adapters.db.repository import SqlDocumentRepository
 from fundstelle.adapters.db.usage import SqlUsageCounter
 from fundstelle.adapters.db.vector import SqlEmbeddingRepository, SqlVectorSearch
@@ -39,6 +40,7 @@ from fundstelle.ports.content import ContentCatalog
 from fundstelle.ports.embedding import Embedder, EmbeddingRepository
 from fundstelle.ports.llm import LanguageModel
 from fundstelle.ports.logging import QueryLog
+from fundstelle.ports.reports import ReportRepository
 from fundstelle.ports.repositories import DocumentRepository
 from fundstelle.ports.search import LexicalSearch, VectorSearch
 from fundstelle.services.ask import AskService
@@ -199,6 +201,7 @@ def build_services(settings: Settings) -> Services:
         embedder=build_embedder(settings),
         catalog=build_catalog(settings),
         query_log=build_query_log(settings),
+        reports=build_reports(settings),
     )
 
 
@@ -275,3 +278,7 @@ def build_recording_service(settings: Settings, out: Path) -> RecordingService:
     model = CapturingLanguageModel(build_language_model(settings))
     ask = build_ask_service(settings, language_model=model)
     return RecordingService(ask.ask, model, SystemClock(), out)
+
+
+def build_reports(settings: Settings) -> ReportRepository:
+    return SqlReportRepository(_engine(settings))

@@ -32,6 +32,7 @@ from fundstelle.domain.models import (
     StoredDocument,
 )
 from fundstelle.domain.questions import checked_question
+from fundstelle.domain.reports import ReportReason
 from fundstelle.services.container import Services
 from fundstelle.web.routes import install
 from tests.web.page import Element, read_page
@@ -227,6 +228,17 @@ class StandInCatalog:
         return EXAMPLES
 
 
+@dataclass
+class StandInReports:
+    """Knows the answer to the request that every page of `Site` belongs to."""
+
+    calls: list[tuple[str, ReportReason]] = field(default_factory=list)
+
+    def add(self, request_id: str, reason: ReportReason) -> bool:
+        self.calls.append((request_id, reason))
+        return request_id == "c0ffee12"
+
+
 class Site:
     """The application with stand-ins. Every page it returns has passed `read_page`."""
 
@@ -239,6 +251,7 @@ class Site:
     ) -> None:
         self.asked = StandInAsk(answer)
         self.searched = StandInSearch(hits)
+        self.reported = StandInReports()
         services: Any = Services(
             settings=Settings(_env_file=None, env=env),
             ask=self.asked,
@@ -248,6 +261,7 @@ class Site:
             embedder=None,
             catalog=StandInCatalog(),
             query_log=None,
+            reports=self.reported,
         )
         self.app = create_app(services)
         install(self.app)
@@ -261,6 +275,11 @@ class Site:
     ) -> Element:
         data = {"question": question} | ({"topic": topic} if topic is not None else {})
         return self._page(self.client.post("/ask", data=data, **options), status)
+
+    def report(
+        self, status: int = 200, headers: dict[str, str] | None = None, **data: str
+    ) -> Element:
+        return self._page(self.client.post("/reports", data=data, headers=headers), status)
 
     @staticmethod
     def _page(response: Any, status: int) -> Element:

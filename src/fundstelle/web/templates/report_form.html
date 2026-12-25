@@ -1,0 +1,16 @@
+<details class="report">
+  <summary>Antwort melden</summary>
+  <form method="post" action="/reports" hx-post="/reports" hx-target="#report-status" hx-swap="innerHTML">
+    <input type="hidden" name="request_id" value="{{ request_id }}">
+    <fieldset>
+      <legend>Was stimmt nicht? Mit der Auswahl sendest du die Meldung.</legend>
+      <div class="report-reasons">
+        <button type="submit" name="reason" value="wrong">Falsch</button>
+        <button type="submit" name="reason" value="outdated">Veraltet</button>
+        <button type="submit" name="reason" value="unclear">Unklar</button>
+        <button type="submit" name="reason" value="other">Sonstiges</button>
+      </div>
+    </fieldset>
+  </form>
+  <div id="report-status" role="status"></div>
+</details>

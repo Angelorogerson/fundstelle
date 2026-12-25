@@ -4,8 +4,8 @@ Contract with `web.routes.install`, which adds the pages afterwards:
 
 - `app.state.services` holds the `Services`.
 - Middleware of this package sets `request.state.request_id`, adds the security headers
-  and limits the rate of all routes that search or call the model. These include the
-  pages `POST /ask` and `GET /search`.
+  and limits the rate of all routes that search, call the model or store a report. These
+  include the pages `POST /ask`, `GET /search` and `POST /reports`.
 - `request.state.log` is a dictionary. What a route puts into it, for example
   `answer_status`, appears in the log line of the request. Never the question.
 - Error handlers of this package answer with problem details. For a path outside `/api/`
@@ -28,6 +28,7 @@ from fundstelle.api import (
     routes_ask,
     routes_documents,
     routes_health,
+    routes_reports,
     routes_search,
 )
 from fundstelle.api.body_limit import BodyLimit
@@ -81,6 +82,6 @@ def create_app(
     )
     app.state.services = services
     problems.install(app)
-    for module in (routes_ask, routes_search, routes_documents, routes_health):
+    for module in (routes_ask, routes_search, routes_documents, routes_health, routes_reports):
         app.include_router(module.router)
     return app
