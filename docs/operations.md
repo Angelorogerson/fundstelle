@@ -189,7 +189,7 @@ Daraus folgt:
 - Bei Render keine Zahlungsmethode hinterlegen. Dann sperrt Render, statt Geld zu verlangen.
 - `/health` fragt die Datenbank nie ab, sonst hält jede Prüfung Neon wach.
 - Liegt ein weiteres Projekt im selben Render-Workspace, teilen sich beide die 750 Stunden (OP-8, offen).
-- Das eigene Limit von 150 Aufrufen am Tag liegt unter dem Kontingent von Cloudflare. Rechnerisch reichen 10.000 Neurons für etwa 340 Antworten mit `llama-3.1-8b-instruct-fp8-fast`; gemessen ist das noch nicht, und das Modell ist noch nicht gewählt.
+- Das eigene Limit von 150 Aufrufen am Tag liegt unter dem Kontingent von Cloudflare. Rechnerisch reichen 10.000 Neurons je nach Kandidat für 160 bis 1.100 Antworten ([ADR-0016](adr/0016-cloudflare-workers-ai.md)); gemessen ist das noch nicht, und das Modell ist noch nicht gewählt.
 
 Fällt ein Tarif weg:
 

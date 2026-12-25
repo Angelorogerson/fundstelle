@@ -35,6 +35,20 @@ Erneut geprüft am 25.12.2026:
 - Laut [Übersicht zur Datenlokalisierung](https://developers.cloudflare.com/data-localization/compatibility/) lässt sich Workers AI nicht mit "Regional Services" verwenden. Eine Beschränkung auf die EU ist auf diesem Weg also nicht möglich.
 - Bleibt die Frage offen, startet der Dienst ohne freie Fragen.
 
+**Kandidaten**
+
+Laut Katalog am 25.12.2026 verfügbar, geschätzt mit 2.700 Eingabe- und 512 Ausgabe-Token je Antwort:
+
+| Modell | Neurons je Antwort | Antworten am Tag |
+|---|---|---|
+| `@cf/ibm-granite/granite-4.0-h-micro` | 9 | 1.100 |
+| `@cf/zai-org/glm-4.7-flash` | 34 | 290 |
+| `@cf/google/gemma-4-26b-a4b-it` | 39 | 260 |
+| `@cf/openai/gpt-oss-20b` | 63 | 160 |
+
+- Das eigene Limit von 150 Aufrufen am Tag passt zu allen vier.
+- Zwei frühere Kandidaten, `llama-3.1-8b-instruct-fp8-fast` und `qwen3-30b-a3b-fp8`, stehen nicht mehr im Katalog. Modelle verschwinden also innerhalb von Monaten; ein Wechsel muss ohne Codeänderung gehen.
+
 **Messung**
 
 Noch keine. Festzuhalten sind je Kandidat Falschantwortquote, Anteil gültiger Ausgaben, Neurons je Antwort und Antwortzeit.

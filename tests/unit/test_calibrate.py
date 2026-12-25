@@ -66,6 +66,15 @@ def test_output_names_the_recommended_settings() -> None:
     assert "Richtig enthalten: 1 von 1, falsch enthalten: 0 von 1" in text
 
 
+def test_output_names_the_cost_of_the_recommendation() -> None:
+    answerable = [observed(True, 0.9, 0.2)] * 39 + [observed(True, 0.75, 0.05)]
+    unanswerable = [observed(False, 0.8, 0.05), observed(False, 0.7, 0.0)]
+    text = format_calibration([*answerable, *unanswerable])
+    assert "Richtig enthalten: 2 von 2, falsch enthalten: 1 von 40" in text
+    assert "Falsch enthalten bei: q-000" in text
+    assert "Ohne falsche Enthaltung: 0.71 und 0.01, richtig enthalten: 1 von 2" in text
+
+
 def test_nothing_is_recommended_without_a_correct_abstention() -> None:
     text = format_calibration([observed(True, 0.75, 0.0), observed(False, 0.99, 0.2)])
     assert "Empfohlen" not in text
