@@ -13,6 +13,7 @@ from fundstelle.adapters.content.yaml_catalog import YamlCatalog
 from fundstelle.adapters.db.lexical import SqlLexicalSearch, temporary_search
 from fundstelle.adapters.db.query_log import SqlQueryLog
 from fundstelle.adapters.db.reports import SqlReportRepository
+from fundstelle.adapters.db.rate_counter import SqlRateCounter, prune_rate_counters
 from fundstelle.adapters.db.repository import SqlDocumentRepository
 from fundstelle.adapters.db.usage import SqlUsageCounter
 from fundstelle.adapters.db.vector import SqlEmbeddingRepository, SqlVectorSearch
@@ -52,6 +53,8 @@ from fundstelle.services.search import SearchService
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
+
+    from fundstelle.api.rate_limit import RateCounter
 
 _CONNECT_TIMEOUT_S = 10
 
@@ -213,7 +216,7 @@ def build_app(settings: Settings | None = None) -> "FastAPI":
 
     settings = settings or load_settings()
     check_startup(settings)
-    app = create_app(build_services(settings))
+    app = create_app(build_services(settings), rate_counter=build_rate_counter(settings))
     install(app)
     return app
 
@@ -244,7 +247,11 @@ def _blocked_paths(value: str) -> tuple[str, ...]:
 
 
 def prune_query_log(settings: Settings, days: int) -> int:
-    """Delete entries of the query log older than `days`; return their number."""
+    """Delete entries of the query log older than `days`; return their number.
+
+    Finished windows of the rate limit go as well, whatever their age.
+    """
+    prune_rate_counters(_engine(settings))
     return SqlQueryLog(_engine(settings)).prune(days)
 
 
@@ -282,3 +289,12 @@ def build_recording_service(settings: Settings, out: Path) -> RecordingService:
 
 def build_reports(settings: Settings) -> ReportRepository:
     return SqlReportRepository(_engine(settings))
+
+
+def build_rate_counter(settings: Settings) -> "RateCounter":
+    """The limit of the database, with the counter in memory for the time of a failure."""
+    from fundstelle.api.rate_limit import MemoryRateCounter
+
+    return SqlRateCounter(
+        _engine(settings), MemoryRateCounter().hit, limit=settings.rate_limit_per_min
+    )

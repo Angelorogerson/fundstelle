@@ -136,3 +136,14 @@ class AnswerReportRow(Base):
     model: Mapped[str | None] = mapped_column(Text)
     prompt_version: Mapped[str | None] = mapped_column(Text)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RateCounterRow(Base):
+    """Requests of one client in one minute, without its address (NFA-10)."""
+
+    __tablename__ = "rate_counters"
+
+    # The time comes first, so that the primary key also serves the deletion of old rows.
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    client_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    requests: Mapped[int]
