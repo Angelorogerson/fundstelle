@@ -15,6 +15,7 @@ from tests.e2e.actions import (
     heading,
     topic,
 )
+from tests.e2e.conftest import SIZES
 
 pytestmark = [
     pytest.mark.every_browser,
@@ -68,12 +69,28 @@ def test_term_is_explained_by_a_tap(page: Page) -> None:
     page.get_by_role("button", name=TERM, exact=True).tap()
     explanation = page.get_by_role("group", name=EXPLANATION)
     expect(explanation).to_be_visible()
-    expect(explanation).to_be_in_viewport(ratio=1)
     expect(explanation).to_contain_text("Damit wehrst du dich gegen eine Entscheidung.")
     expect(explanation).to_contain_text("Quelle: RPO § 26 Abs. 5")
     expect_fit_for_a_phone(page)
     explanation.get_by_role("button", name="Schließen").tap()
     expect(explanation).to_be_hidden()
+
+
+@pytest.mark.parametrize("edge", ["start", "center", "end"])
+def test_explanation_stays_on_the_screen(page: Page, edge: str) -> None:
+    """Wherever the term stands: the explanation opens below it, or above if there is no space."""
+    ask_and_expect(page, HIGH_STAKES_EXAMPLE, "Antwort")
+    term = page.get_by_role("button", name=TERM, exact=True)
+    term.evaluate("(element, block) => element.scrollIntoView({ block })", edge)
+    term.tap()
+    explanation = page.get_by_role("group", name=EXPLANATION)
+    expect(explanation).to_be_visible()
+    box = explanation.bounding_box()
+    assert box is not None
+    width, height = SIZES["phone"]
+    # One pixel less is a matter of rounding.
+    assert box["x"] >= -1 and box["x"] + box["width"] <= width + 1, box
+    assert box["y"] >= -1 and box["y"] + box["height"] <= height + 1, box
 
 
 @pytest.mark.parametrize(
