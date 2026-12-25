@@ -5,7 +5,6 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
-from fastapi import Request
 from fastapi.testclient import TestClient
 
 from fundstelle.api.app import create_app
@@ -251,14 +250,8 @@ class Site:
             query_log=None,
         )
         self.app = create_app(services)
-
-        @self.app.middleware("http")
-        async def set_request_id(request: Request, call_next: Any) -> Any:
-            request.state.request_id = "c0ffee12"
-            return await call_next(request)
-
         install(self.app)
-        self.client = TestClient(self.app)
+        self.client = TestClient(self.app, headers={"X-Request-ID": "c0ffee12"})
 
     def get(self, path: str, status: int = 200, **options: Any) -> Element:
         return self._page(self.client.get(path, **options), status)
