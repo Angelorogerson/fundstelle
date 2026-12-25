@@ -23,7 +23,9 @@ from fundstelle.bootstrap import (
     build_reports,
     build_repository,
     build_search_service,
-    prune_query_log,
+    delete_expired,
+    refresh_role,
+    set_up_role,
 )
 from fundstelle.config import Environment, Settings, check_startup, load_settings
 from fundstelle.console import expected_errors
@@ -81,8 +83,14 @@ def main(
 def upgrade() -> None:
     """Migrationen ausführen (im Hauptordner des Projekts)."""
     with expected_errors():
-        load_settings()
+        settings = load_settings()
         command.upgrade(Config("alembic.ini"), "head")
+        refreshed = refresh_role(settings)
+    typer.echo(
+        "Rechte der Rolle fundstelle_app gesetzt"
+        if refreshed
+        else "Hinweis: Die Rolle fundstelle_app fehlt. Anlegen: 'fundstelle db app-role'"
+    )
 
 
 @app.command()
@@ -399,12 +407,11 @@ def prune(
 ) -> None:
     """Alte Einträge des Protokolls und alte erledigte Meldungen löschen."""
     with expected_errors():
-        settings = load_settings()
-        count = prune_query_log(settings, days or settings.query_log_retention_days)
-        closed = build_reports(settings).prune(days or settings.query_log_retention_days)
-    typer.echo(f"{count} Einträge gelöscht")
-    if closed:
-        typer.echo(f"{closed} erledigte Meldungen gelöscht")
+        deleted = delete_expired(load_settings(), days)
+    typer.echo(
+        f"Gelöscht: {deleted['query_log']} Einträge des Protokolls,"
+        f" {deleted['answer_reports']} erledigte Meldungen"
+    )
 
 
 @app.command()
@@ -542,3 +549,15 @@ def _format_report(report: AnswerReport) -> str:
 
 def _utc(moment: datetime) -> str:
     return f"{moment.astimezone(UTC):%d.%m.%Y %H:%M} UTC"
+
+
+@db.command("app-role")
+def app_role() -> None:
+    """Eingeschränkte Rolle des Dienstes einrichten (mit der Eigentümerrolle verbunden).
+
+    Das Passwort steht in FUNDSTELLE_APP_ROLE_PASSWORD. Der Befehl lässt sich wiederholen,
+    zum Beispiel für ein neues Passwort.
+    """
+    with expected_errors():
+        count = set_up_role(load_settings())
+    typer.echo(f"Rolle fundstelle_app eingerichtet, Rechte für {count} Tabellen gesetzt")

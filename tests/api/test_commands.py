@@ -59,36 +59,26 @@ def reports(monkeypatch: pytest.MonkeyPatch) -> FakeReports:
     return found
 
 
-def test_prune_uses_the_configured_days(
-    monkeypatch: pytest.MonkeyPatch, reports: FakeReports
-) -> None:
-    asked: list[int] = []
+def test_prune_passes_on_the_days(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[int | None] = []
 
-    def prune(settings: Settings, days: int) -> int:
+    def delete(settings: Settings, days: int | None) -> dict[str, int]:
         asked.append(days)
-        return 4
+        return {"query_log": 4, "answer_reports": 1, "rate_counters": 9}
 
-    monkeypatch.setattr(cli, "prune_query_log", prune)
-    monkeypatch.setenv("FUNDSTELLE_QUERY_LOG_RETENTION_DAYS", "14")
-    runner = CliRunner()
-    assert runner.invoke(cli.app, ["log", "prune"]).output == "4 Einträge gelöscht\n"
-    assert runner.invoke(cli.app, ["log", "prune", "--days", "7"]).exit_code == 0
-    assert runner.invoke(cli.app, ["log", "prune", "--days", "0"]).exit_code == 2
-    assert asked == [14, 7]
+    monkeypatch.setattr(cli, "delete_expired", delete)
+    assert run("log", "prune") == (
+        0,
+        "Gelöscht: 4 Einträge des Protokolls, 1 erledigte Meldungen\n",
+    )
+    assert run("log", "prune", "--days", "7")[0] == 0
+    assert run("log", "prune", "--days", "0")[0] == 2
+    assert asked == [None, 7]
 
 
 def run(*arguments: str) -> tuple[int, str]:
     result = CliRunner().invoke(cli.app, list(arguments))
     return result.exit_code, result.output
-
-
-def test_prune_names_deleted_reports(monkeypatch: pytest.MonkeyPatch, reports: FakeReports) -> None:
-    monkeypatch.setattr(cli, "prune_query_log", lambda settings, days: 0)
-    reports.add("c0ffee12", ReportReason.WRONG)
-    reports.add("c0ffee12", ReportReason.OTHER)
-    reports.close(1)
-    assert run("log", "prune") == (0, "0 Einträge gelöscht\n1 erledigte Meldungen gelöscht\n")
-    assert [found.id for found in reports.stored] == [2]
 
 
 def test_reports_are_listed_and_closed(reports: FakeReports) -> None:

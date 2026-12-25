@@ -10,8 +10,10 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Engine, create_engine
 
 from fundstelle.adapters.content.yaml_catalog import YamlCatalog
+from fundstelle.adapters.db.app_role import refresh_app_role, set_up_app_role
 from fundstelle.adapters.db.lexical import SqlLexicalSearch, temporary_search
 from fundstelle.adapters.db.query_log import SqlQueryLog
+from fundstelle.adapters.db.rate_counter import SqlRateCounter, prune_rate_counters
 from fundstelle.adapters.db.reports import SqlReportRepository
 from fundstelle.adapters.db.repository import SqlDocumentRepository
 from fundstelle.adapters.db.usage import SqlUsageCounter
@@ -52,6 +54,8 @@ from fundstelle.services.search import SearchService
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
+
+    from fundstelle.api.rate_limit import RateCounter
 
 _CONNECT_TIMEOUT_S = 10
 
@@ -213,7 +217,11 @@ def build_app(settings: Settings | None = None) -> "FastAPI":
 
     settings = settings or load_settings()
     check_startup(settings)
-    app = create_app(build_services(settings))
+    app = create_app(
+        build_services(settings),
+        rate_counter=build_rate_counter(settings),
+        housekeeping=lambda: delete_expired(settings),
+    )
     install(app)
     return app
 
@@ -243,9 +251,18 @@ def _blocked_paths(value: str) -> tuple[str, ...]:
     return paths
 
 
-def prune_query_log(settings: Settings, days: int) -> int:
-    """Delete entries of the query log older than `days`; return their number."""
-    return SqlQueryLog(_engine(settings)).prune(days)
+def delete_expired(settings: Settings, days: int | None = None) -> dict[str, int]:
+    """Delete what has reached its retention period (NFA-10).
+
+    Return the number of deleted rows for each table. `days` replaces the configured period
+    of the query log and of closed reports.
+    """
+    days = days or settings.query_log_retention_days
+    return {
+        "query_log": SqlQueryLog(_engine(settings)).prune(days),
+        "answer_reports": build_reports(settings).prune(days),
+        "rate_counters": prune_rate_counters(_engine(settings)),
+    }
 
 
 def _live_model(settings: Settings, mode: LlmMode) -> LanguageModel:
@@ -282,3 +299,25 @@ def build_recording_service(settings: Settings, out: Path) -> RecordingService:
 
 def build_reports(settings: Settings) -> ReportRepository:
     return SqlReportRepository(_engine(settings))
+
+
+def build_rate_counter(settings: Settings) -> "RateCounter":
+    """The limit of the database, with the counter in memory for the time of a failure."""
+    from fundstelle.api.rate_limit import MemoryRateCounter
+
+    return SqlRateCounter(
+        _engine(settings), MemoryRateCounter().hit, limit=settings.rate_limit_per_min
+    )
+
+
+def set_up_role(settings: Settings) -> int:
+    """Set up the restricted role of the service; return the number of its tables."""
+    password = settings.app_role_password.get_secret_value()
+    if not password:
+        raise ConfigurationError("FUNDSTELLE_APP_ROLE_PASSWORD fehlt")
+    return set_up_app_role(_engine(settings), password)
+
+
+def refresh_role(settings: Settings) -> bool:
+    """Set the rights of this role again, as after a migration; False if it does not exist."""
+    return refresh_app_role(_engine(settings))
