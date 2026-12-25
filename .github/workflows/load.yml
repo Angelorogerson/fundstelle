@@ -91,7 +91,8 @@ jobs:
 
       - name: Cold start until the first answer
         run: |
-          now() { date +%s%3N; }
+          # Since the boot, because the clock of a runner may be set while this runs.
+          now() { awk '{ print int($1 * 1000) }' /proc/uptime; }
           since() { awk -v ms="$(($(now) - $1))" 'BEGIN { printf "%.1f", ms / 1000 }'; }
           ask() {
             curl -fsS --max-time 180 -o /dev/null -H 'Content-Type: application/json' \
