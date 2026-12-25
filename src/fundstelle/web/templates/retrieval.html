@@ -7,6 +7,6 @@
   {% else %}
   <p>Die Suche hat keine Stellen gefunden.</p>
   {% endif %}
-  <p>Suche {{ answer.timings.retrieval }} ms{% if answer.timings.llm is not none %} · Sprachmodell {{ answer.timings.llm }} ms{% endif %} · Gesamt {{ answer.timings.total }} ms{% if view.is_recording %} · Modell: Aufzeichnung{% elif answer.model %} · Modell: {{ answer.model }}{% endif %}{% if answer.prompt_version %} · Prompt: {{ answer.prompt_version }}{% endif %}</p>
+  <p>Suche {{ answer.timings.retrieval }} ms{% if answer.timings.llm is not none %} · Sprachmodell {{ answer.timings.llm }} ms{% endif %} · Gesamt {{ answer.timings.total }} ms{% if answer.is_recording %} · Modell: Aufzeichnung{% elif answer.model %} · Modell: {{ answer.model }}{% endif %}{% if answer.prompt_version %} · Prompt: {{ answer.prompt_version }}{% endif %}</p>
   <p>{{ ui.search_explained() }}</p>
 </details>

@@ -127,3 +127,4 @@ class Answer:
     terms: tuple[TermNote, ...] = ()
     model: str | None = None
     prompt_version: str | None = None
+    is_recording: bool = False

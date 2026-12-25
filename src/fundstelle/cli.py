@@ -8,8 +8,10 @@ from time import perf_counter
 from typing import Annotated
 
 import typer
+import yaml
 from alembic import command
 from alembic.config import Config
+from pydantic import BaseModel, ValidationError
 
 from fundstelle import __version__
 from fundstelle.bootstrap import (
@@ -17,6 +19,7 @@ from fundstelle.bootstrap import (
     build_catalog,
     build_index_service,
     build_ingest_service,
+    build_recording_service,
     build_repository,
     build_search_service,
     prune_query_log,
@@ -33,10 +36,12 @@ from fundstelle.domain.answer import (
     StatementKind,
 )
 from fundstelle.domain.content_check import check_content
-from fundstelle.domain.errors import UnknownDocumentError
+from fundstelle.domain.errors import FundstelleError, UnknownDocumentError
 from fundstelle.domain.ingest_report import format_report
 from fundstelle.domain.models import Retriever
-from fundstelle.eval.commands import evaluation, gold, require_index
+from fundstelle.domain.questions import normalize_question
+from fundstelle.eval.commands import GOLD_FILE, evaluation, gold, require_index
+from fundstelle.eval.gold import Split, load_gold
 from fundstelle.ports.repositories import SaveResult
 from fundstelle.services.ingest import IngestRequest
 
@@ -395,3 +400,81 @@ def prune(
         settings = load_settings()
         count = prune_query_log(settings, days or settings.query_log_retention_days)
     typer.echo(f"{count} Einträge gelöscht")
+
+
+@app.command()
+def record(
+    questions: Annotated[
+        Path,
+        typer.Option(
+            exists=True,
+            dir_okay=False,
+            help="YAML mit Beispielfragen, Lebenslagen oder Goldfragen (nur Entwicklungsteil).",
+        ),
+    ],
+    out: Annotated[
+        Path,
+        typer.Option(dir_okay=False, help="JSONL-Datei; neue Aufnahmen ersetzen dort alte."),
+    ],
+) -> None:
+    """Antworten des Sprachmodells für die Wiedergabe aufzeichnen."""
+    recorded = valid = 0
+    with expected_errors():
+        settings = load_settings()
+        chosen, withheld = _questions_to_record(questions)
+        for question in withheld:
+            typer.echo(f"Übersprungen, gehört zum Testteil: {question}")
+        service = build_recording_service(settings, out)
+        require_index(settings)
+        for number, question in enumerate(chosen, start=1):
+            typer.echo(f"{number}/{len(chosen)} | {question} | ", nl=False)
+            outcome = service.record(question)
+            recorded += outcome.recorded
+            valid += outcome.error_code is None
+            if outcome.recorded:
+                typer.echo("aufgezeichnet")
+            else:
+                typer.echo(outcome.error_code or "Enthaltung ohne Modellaufruf")
+    invalid = len(chosen) - valid
+    typer.echo(f"{len(chosen)} Fragen | {valid} gültige Antworten | {invalid} ungültige Antworten")
+    typer.echo(f"{recorded} aufgezeichnet in {out.as_posix()}")
+    if invalid:
+        raise typer.Exit(1)
+
+
+class _Examples(BaseModel):
+    examples: list[str] = []
+
+
+class _QuestionFile(_Examples):
+    """Example questions (`examples.yaml`) or life situations with examples (`topics.yaml`)."""
+
+    topics: list[_Examples] = []
+
+
+def _questions_to_record(path: Path) -> tuple[list[str], list[str]]:
+    """Questions of the file without repetitions, and those withheld.
+
+    A recorded question can be looked up in the demo, so the test split stays out (AP-7.6).
+    """
+    try:
+        content = yaml.safe_load(path.read_text(encoding="utf-8"))
+        if isinstance(content, dict) and "items" in content:
+            found = [item.question for item in load_gold(path).items if item.split is Split.DEV]
+        else:
+            file = _QuestionFile.model_validate(content)
+            found = file.examples + [text for topic in file.topics for text in topic.examples]
+    except (OSError, UnicodeDecodeError, yaml.YAMLError, ValidationError):
+        raise FundstelleError(f"{path.as_posix()} ist keine lesbare Liste von Fragen") from None
+    if not found:
+        raise FundstelleError(f"{path.as_posix()} enthält keine Fragen")
+    test_split = {
+        normalize_question(item.question)
+        for item in load_gold(GOLD_FILE).items
+        if item.split is Split.TEST
+    }
+    unique = {normalize_question(question): question for question in found}
+    return (
+        [question for key, question in unique.items() if key not in test_split],
+        [question for key, question in unique.items() if key in test_split],
+    )

@@ -142,7 +142,6 @@ class AnswerView:
     answer: Answer
     heading: str
     origin: str
-    is_recording: bool
     message: str | None
     """Why there is no answer; None if there is one."""
     offers_examples: bool
@@ -165,13 +164,10 @@ def answer_view(answer: Answer, terms: Iterable[Term]) -> AnswerView:
         _statement_view(answer, statement, marker, is_first=index == 0)
         for index, statement in enumerate(answer.statements)
     ]
-    # `Answer` has no such field yet; an unmarked answer must never claim to be checked.
-    is_recording = bool(getattr(answer, "is_recording", False))
     return AnswerView(
         answer=answer,
         heading=HEADINGS[answer.status],
-        origin="Geprüfte Beispielantwort" if is_recording else "KI-Antwort",
-        is_recording=is_recording,
+        origin="Geprüfte Beispielantwort" if answer.is_recording else "KI-Antwort",
         message=_message(answer),
         offers_examples=answer.error_code in {ErrorCode.QUOTA_EXHAUSTED, ErrorCode.NO_RECORDING},
         deadlines=tuple(deadlines),
