@@ -24,7 +24,7 @@ def main() -> int:
         for question in topic.examples:
             model.last = None
             service.ask(question, topic=topic.key)
-            sections = model.last[0].context_section_ids if model.last else ()
+            sections: tuple[str, ...] = model.last[0].context_section_ids if model.last else ()
             fits = any(covers(path, name) for path in topic.section_paths for name in sections)
             total, missed = total + 1, missed + (not fits)
             shown = ", ".join(sections) or "Enthaltung ohne Modell"

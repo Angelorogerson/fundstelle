@@ -31,5 +31,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Old entries of the query log and closed reports are deleted at start and once a day
 - Legal pages, notices that match the operating mode, banner for a newer version; production refuses drafts
 - Error reports to Sentry without the text of an exception; commands `test-alarm` and `stats weekly`
+- Sections of a chosen life situation lead the context, also for an example that was typed
+- Security tests, contract tests and browser tests; `docs/security.md`
 - The number of a source stays beside its link on small screens
 - CI: lint, unit tests, integration tests, secret scan
