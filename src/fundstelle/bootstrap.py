@@ -129,7 +129,10 @@ def build_query_log(settings: Settings) -> QueryLog:
     return NullQueryLog()
 
 
-def build_ask_service(settings: Settings) -> AskService:
+def build_ask_service(
+    settings: Settings, *, language_model: LanguageModel | None = None
+) -> AskService:
+    """`language_model` replaces the configured one, for recording and evaluation."""
     raise NotImplementedError
 
 

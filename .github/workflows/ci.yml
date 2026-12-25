@@ -41,7 +41,7 @@ jobs:
           python-version: "3.13"
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run pytest tests/unit --cov --cov-report=term-missing
+      - run: uv run pytest tests/unit tests/api tests/web --cov --cov-report=term-missing
 
   integration:
     runs-on: ubuntu-latest
