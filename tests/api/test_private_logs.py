@@ -40,7 +40,7 @@ def settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
     monkeypatch.chdir(ROOT)
     return Settings(
         _env_file=None,
-        env="production",
+        env="staging",  # public like production, which also refuses draft legal texts
         database_url=f"postgresql+psycopg://user:{PASSWORD}@127.0.0.1:1/none",
         embedding_backend="fake",
         llm_mode="openai_compat",

@@ -22,7 +22,7 @@ Es gibt keine Konten, keine Cookies und keine Rechte, die jemand übernehmen kö
 | Text, der einen regulären Ausdruck lähmt | Ausdrücke ohne mehrdeutige Wiederholung | `unit/test_patterns.py` |
 | Skript in Frage, Antwort oder Dokument | Jinja2 maskiert alles, die CSP verbietet Code in der Seite | `web/test_escaping.py` (T-S-05) |
 | Seite in einem fremden Rahmen | `frame-ancestors 'none'` auf jeder Antwort, auch bei Fehlern | `web/test_security_headers.py` (T-S-06) |
-| Fremde Website schickt Fragen über ihre Besucher | `POST /ask` lehnt `Sec-Fetch-Site: cross-site` ab; die API nimmt nur JSON und erlaubt keine fremde Herkunft | `web/test_cross_site.py` |
+| Fremde Website schickt Fragen oder Meldungen über ihre Besucher | `POST /ask` und `POST /reports` lehnen `Sec-Fetch-Site: cross-site` ab; die API nimmt nur JSON und erlaubt keine fremde Herkunft | `web/test_cross_site.py` |
 | Lesen von Logs | Logzeilen ohne Frage, Adresse, Schlüssel und Fehlertext | `api/test_private_logs.py`, `api/test_requests.py` (T-S-07), `integration/test_query_log.py` |
 | SQL in Suchbegriffen | Werte gehen nur als Parameter an die Datenbank | `unit/test_sql_injection.py`, `integration/test_security.py` (T-S-08) |
 | Massenanfragen | 10 Anfragen je Minute und Adresse, ein IPv6-Netz (/64) zählt als eine Adresse; Tageslimit für das Modell | `api/test_rate_limit.py`, `api/test_client_address.py`, `unit/test_llm_openai_compat.py` |
@@ -30,6 +30,8 @@ Es gibt keine Konten, keine Cookies und keine Rechte, die jemand übernehmen kö
 | Gefälschter Host, Pfade aus `/static` heraus | keine Umleitung aus dem Host-Header, nur Dateien aus dem Ordner | `web/test_addresses.py` |
 | Zeilenumbruch in `X-Request-ID` | nur 8 bis 64 Zeichen aus `A-Za-z0-9_-`, sonst eine neue Kennung | `api/test_hostile_requests.py` |
 | Dienst ruft fremde Adressen auf | Adressen nur aus den Einstellungen, Umleitungen werden nicht befolgt | `unit/test_outgoing_requests.py` |
+| Übernommener Dienst ändert Dokumente | eigene Datenbankrolle mit Mindestrechten | `integration/test_app_role.py` (T-S-10) |
+| Frage gelangt zu Sentry | gemeldet werden nur Art und Ort eines Fehlers | `api/test_error_reports.py` (T-S-11) |
 | Schlüssel im Repository | gitleaks über die ganze Historie in der CI; Aufzeichnungen ohne Kopfzeilen | Job `secrets`, `unit/test_recording.py` |
 | Lücke in einer Bibliothek oder im Image | Lockfile, Dependabot, Trivy | `image.yml` |
 
@@ -39,12 +41,12 @@ Alle Testdateien liegen unter `tests/`. Zusätzlich schickt `tests/contract` in 
 
 - Ein Modell kann eine falsche Aussage mit einem echten Abschnitt belegen. Das erkennt keine Prüfung, nur die Evaluation misst es. Wer den Beleg öffnet, sieht den Abschnitt, auch versteckten Text aus dem PDF. Deshalb nur Dokumente aus amtlicher Quelle einlesen und die Abschnitte vorher ansehen.
 - Eine einzige Adresse kann das Tageslimit von 150 Aufrufen in 15 Minuten verbrauchen, mit ungültigen Modellausgaben schneller, weil dann zweimal gefragt wird. Beispielfragen und Suche laufen weiter. Abhilfe wäre ein Tagesanteil je Adresse.
-- `/`, `/ready`, `/sections/…`, `/api/v1/documents` und `/api/v1/sections/…` fragen die Datenbank ab und haben kein Limit. Massenanfragen darauf belasten sie und halten sie wach.
+- `/`, die Rechtsseiten, `/ready`, `/sections/…`, `/api/v1/documents` und `/api/v1/sections/…` fragen die Datenbank ab und haben kein Limit. Massenanfragen darauf belasten sie und halten sie wach.
 - Suchbegriffe stehen bei `GET /search` in der Adresse, also im Browserverlauf und vielleicht in Protokollen des Hosters. Fragen an das Modell stehen nicht dort.
 - `FUNDSTELLE_LLM_API_BASE` darf mit `http://` beginnen. Schlüssel und Frage gingen dann unverschlüsselt durchs Netz. Immer `https://` eintragen.
 - Seite und Fragment haben dieselbe Adresse und unterscheiden sich nur durch `Vary: HX-Request`. Cloudflare speichert HTML von sich aus nicht zwischen, beachtet diese Angabe aber ohne eigene Regel auch nicht ([Cloudflare](https://developers.cloudflare.com/cache/concepts/cache-control/), geprüft am 25.12.2026). Wer dort das Zwischenspeichern der Seiten einschaltet, muss `Vary` mit einstellen.
 - `X-Request-ID` wählt der Absender. Zwei Anfragen können dieselbe Kennung tragen; als Beweis taugt sie nicht.
-- Browser ohne `Sec-Fetch-Site` und eigene Programme werden bei `POST /ask` nicht abgewiesen. Für sie bleibt das Limit je Adresse.
+- Browser ohne `Sec-Fetch-Site` und eigene Programme werden bei `POST /ask` und `POST /reports` nicht abgewiesen. Für sie bleibt das Limit je Adresse.
 
 **Nach der ersten Auslieferung prüfen**
 

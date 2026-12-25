@@ -23,7 +23,15 @@ from sqlalchemy.exc import OperationalError
 from fundstelle.api.app import create_app
 from fundstelle.config import Settings
 from fundstelle.web.routes import install
-from tests.api.standins import QUESTION, SECTIONS, FakeAsk, FakeDocuments, FakeSearch, services
+from tests.api.standins import (
+    QUESTION,
+    SECTIONS,
+    FakeAsk,
+    FakeDocuments,
+    FakeReports,
+    FakeSearch,
+    services,
+)
 
 # Left out are `positive_data_acceptance` and `negative_data_rejection`. The file cannot say
 # everything about a question: its limits are settings and count without the space around it,
@@ -38,6 +46,10 @@ CONFORMANCE = [
 GOOD_REQUESTS: dict[str, dict[str, Any]] = {
     "POST /api/v1/ask": {
         "body": {"question": QUESTION, "topic": "failed_exam"},
+        "media_type": "application/json",
+    },
+    "POST /api/v1/reports": {
+        "body": {"request_id": "c0ffee12", "reason": "wrong"},
         "media_type": "application/json",
     },
     "GET /api/v1/search": {"query": {"q": "Frist", "retriever": "lexical", "limit": 2}},
@@ -67,6 +79,7 @@ def load(error: Exception | None = None, *, examples: int, coverage: bool) -> An
             "ask": FakeAsk(error),
             "search": FakeSearch(error),
             "documents": FakeDocuments(error=error),
+            "reports": FakeReports(error=error),
         }
     # Otherwise nearly all answers would be a 429.
     settings = Settings(_env_file=None, env="ci", llm_mode="fake", rate_limit_per_min=10**9)
@@ -96,7 +109,7 @@ def test_good_requests(case: schemathesis.Case) -> None:
     """Chance alone may never find a question that is answered or a section that exists."""
     good = case.operation.Case(**GOOD_REQUESTS.get(case.operation.label, {}))
     response = good.call_and_validate(checks=CONFORMANCE)
-    assert response.status_code == 200
+    assert response.status_code == (202 if case.operation.path == "/api/v1/reports" else 200)
 
 
 @NO_DATABASE.parametrize()
