@@ -1,0 +1,493 @@
+:root {
+  --text: #1f2328;
+  --muted: #57606a;
+  --accent: #1d4f91;
+  --line: #d0d7de;
+  --control: #6e7781;
+  --surface: #f6f8fa;
+  --target: 2.75rem; /* 44 px, the smallest size of a control */
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font: 100%/1.6 system-ui, sans-serif;
+  color: var(--text);
+  background: #fff;
+  text-size-adjust: 100%;
+}
+
+body {
+  max-width: 54rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3 {
+  margin: 1.5rem 0 0.5rem;
+  line-height: 1.3;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+p {
+  margin: 0.5rem 0;
+}
+
+ul,
+ol {
+  margin: 0.5rem 0;
+  padding-left: 1.25rem;
+}
+
+ul.plain,
+ol.sections,
+ul.sections {
+  padding-left: 0;
+  list-style: none;
+}
+
+/* A link has the size of a control as well. */
+a {
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--target);
+  min-height: var(--target);
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+main:focus-visible {
+  outline: none;
+}
+
+button,
+input,
+select,
+textarea {
+  min-height: var(--target);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--control);
+  border-radius: 0.375rem;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--surface);
+}
+
+.primary,
+.primary:hover {
+  border-color: var(--accent);
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+}
+
+label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+[hidden] {
+  display: none;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.box {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--surface);
+}
+
+.box > :first-child {
+  margin-top: 0;
+}
+
+.box > :last-child {
+  margin-bottom: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: -100rem;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  z-index: 1;
+  padding: 0.75rem 1rem;
+  background: #fff;
+}
+
+/* Header and footer */
+
+.site-header {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.site-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1rem;
+}
+
+.site-title h1 {
+  margin: 0;
+}
+
+.site-title h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.site-header p {
+  margin: 0;
+}
+
+.site-footer {
+  margin-top: 3rem;
+  padding: 1rem 0 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.site-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* Question and life situations */
+
+fieldset {
+  min-width: 0;
+  margin: 1rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+fieldset:disabled {
+  opacity: 0.6;
+}
+
+.question-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.question-row textarea,
+.question-row select {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.question-row textarea {
+  resize: vertical;
+}
+
+input[type="search"] {
+  width: 100%;
+}
+
+[aria-invalid="true"] {
+  border: 2px solid var(--text);
+}
+
+.field-error {
+  font-weight: 600;
+}
+
+summary {
+  min-height: var(--target);
+  padding: 0.5rem 0;
+  cursor: pointer;
+}
+
+summary h2 {
+  display: inline;
+}
+
+.topics {
+  margin-top: 1rem;
+}
+
+.topic-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 0.5rem;
+  align-items: start;
+  padding: 0;
+  list-style: none;
+}
+
+.topic-list details {
+  border: 1px solid var(--control);
+  border-radius: 0.375rem;
+}
+
+.topic-list summary {
+  padding: 0.5rem 0.75rem;
+}
+
+.topic-title {
+  font-weight: 600;
+}
+
+.topic-description {
+  display: block;
+  color: var(--muted);
+}
+
+.topic-list form {
+  padding: 0 0.75rem 0.25rem;
+}
+
+.example {
+  width: 100%;
+  margin-bottom: 0.5rem;
+  text-align: left;
+  color: var(--accent);
+}
+
+/* Loading */
+
+.loading {
+  display: none;
+  margin: 1.5rem 0;
+}
+
+.loading.htmx-request {
+  display: block;
+}
+
+.loading::before {
+  content: "";
+  display: block;
+  width: 2rem;
+  height: 0.375rem;
+  background: var(--accent);
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading::before {
+    animation: none;
+  }
+}
+
+/* The answer to the last question must not look like the one to the new question. */
+[aria-busy="true"] > * {
+  display: none;
+}
+
+/* Answer */
+
+.answer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  margin-top: 1.5rem;
+}
+
+.answer-head h2 {
+  margin: 0;
+}
+
+.origin {
+  margin: 0;
+  padding: 0 0.5rem;
+  border: 1px solid var(--control);
+  border-radius: 0.375rem;
+}
+
+.advice {
+  border: 2px solid var(--text);
+}
+
+.deadlines {
+  border-left: 0.375rem solid var(--text);
+}
+
+.statements li {
+  margin: 0.75rem 0;
+}
+
+.short-answer,
+.kind {
+  font-weight: 600;
+}
+
+/* What does not come from the regulations has a dashed border and no filled background. */
+.curated,
+.explanation {
+  border: 1px dashed var(--control);
+  background: #fff;
+}
+
+/* Inline controls: padding gives them their size, the negative margin keeps the line height. */
+.term,
+.citation {
+  display: inline-block;
+  min-width: var(--target);
+  margin: -0.6rem 0;
+  padding: 0.6rem 0;
+  line-height: inherit;
+}
+
+.term,
+.term:hover {
+  border: 0;
+  border-radius: 0;
+  font-weight: inherit;
+  text-align: left;
+  text-decoration: underline dotted 2px var(--accent);
+  text-underline-offset: 0.25em;
+  background: none;
+}
+
+.citation {
+  font-weight: 400;
+}
+
+.explanation {
+  width: min(24rem, 100vw - 2rem);
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 0.375rem;
+  color: inherit;
+}
+
+/* Below its button where the browser can do that, otherwise at the bottom of the screen. */
+.explanation[popover] {
+  inset: auto 1rem 1rem auto;
+}
+
+@supports (position-area: block-end) {
+  .explanation[popover] {
+    position: absolute;
+    inset: auto;
+    margin: 0.25rem 1rem;
+    position-area: block-end;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+/* How the search worked */
+
+.retrieval {
+  margin-top: 1rem;
+}
+
+.hits {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.hits th,
+.hits td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  overflow-wrap: normal;
+}
+
+.hits td {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 52rem) {
+  .hits,
+  .hits tbody,
+  .hits tr,
+  .hits td {
+    display: block;
+  }
+
+  .hits thead {
+    position: absolute;
+    left: -100rem;
+  }
+
+  .hits tr {
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .hits td {
+    padding: 0;
+    border: 0;
+  }
+
+  .hits td::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
+  }
+}
+
+/* Section of the regulations */
+
+#section > .section-view {
+  margin-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.legal-text {
+  margin: 1rem 0;
+  padding-left: 1rem;
+  border-left: 0.25rem solid var(--line);
+  white-space: pre-line;
+}
+
+.references,
+.section-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}

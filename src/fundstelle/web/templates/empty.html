@@ -1,0 +1,6 @@
+{% import "macros.html" as ui %}
+<p>Stell eine Frage zur Prüfungsordnung. Jede Aussage der Antwort nennt den Paragrafen, auf den sie sich stützt. Findet Fundstelle keine passende Regel, sagt es das.</p>
+{% if examples %}
+<h2>Beispielfragen</h2>
+{{ ui.example_list(examples) }}
+{% endif %}

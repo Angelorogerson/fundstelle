@@ -1,0 +1,36 @@
+{% import "macros.html" as ui %}
+{% if view.deadlines %}
+<section class="box deadlines" aria-labelledby="deadlines-title">
+  <h3 id="deadlines-title">Fristen</h3>
+  <ul>
+    {% for deadline in view.deadlines %}
+    <li>
+      <p>{{ ui.statement_text(deadline) }}</p>
+      {{ ui.explanations(deadline.text, true) }}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+<ul class="plain statements">
+  {% for statement in view.statements %}
+  <li>
+    <p{% if statement.is_short_answer %} class="short-answer"{% endif %}>{% if statement.word %}<span class="kind">{{ statement.word }}</span> {% endif %}{{ ui.statement_text(statement) }}</p>
+    {{ ui.explanations(statement.text, true) }}
+  </li>
+  {% endfor %}
+</ul>
+{% if view.answer.removed_statements == 1 %}
+<p class="muted">Eine Aussage ohne gültigen Beleg wurde entfernt.</p>
+{% elif view.answer.removed_statements %}
+<p class="muted">{{ view.answer.removed_statements }} Aussagen ohne gültigen Beleg wurden entfernt.</p>
+{% endif %}
+<h3>Fundstellen</h3>
+<ol class="sections">
+  {% for citation in view.answer.citations %}
+  <li><span aria-hidden="true">[{{ loop.index }}]</span> {{ ui.citation_link(citation) }}</li>
+  {% endfor %}
+</ol>
+{% for notice in view.validity %}
+<p>{{ notice.text }}{% if notice.section_id %} Hast du früher begonnen? Prüfe die <a {{ ui.section_link(notice.section_id, true) }}>Übergangsbestimmungen ({{ notice.section_id | section_label }})</a>.{% endif %}</p>
+{% endfor %}

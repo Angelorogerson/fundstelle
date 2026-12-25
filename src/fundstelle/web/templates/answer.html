@@ -1,0 +1,63 @@
+{% import "macros.html" as ui %}
+{% set answer = view.answer %}
+<div class="answer-head">
+  <h2 id="answer-title" tabindex="-1" autofocus>{{ view.heading }}</h2>
+  {% if answer.status == "answered" %}
+  <p class="origin">{{ view.origin }}</p>
+  {% endif %}
+</div>
+<p class="muted">Deine Frage: {{ question }}</p>
+
+{% for notice in view.advice %}
+<div class="box advice">
+  <p><strong>Wichtig:</strong> {{ notice.text }}</p>
+  {% if answer.contacts %}
+  <p><a href="#contacts">Wer hilft weiter?</a></p>
+  {% endif %}
+</div>
+{% endfor %}
+
+{% if answer.status == "answered" %}
+{% include "statements.html" %}
+{% elif answer.status == "abstained" %}
+<p class="box">{{ view.message }}</p>
+{% if answer.nearest_sections %}
+<p>Am nächsten kommen diese Stellen (keine Antwort, nur zum Nachlesen):</p>
+<ul class="sections">
+  {% for citation in answer.nearest_sections %}
+  <li>{{ ui.citation_link(citation) }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% else %}
+<p class="box">{{ view.message }}{% if view.hits_to_read %} Diese Stellen passen am besten zu deiner Frage:{% endif %}</p>
+{% if view.hits_to_read %}
+<ul class="sections">
+  {% for item in view.hits_to_read %}
+  <li>{{ ui.hit_link(item, true) }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% if view.offers_examples and examples %}
+<h3>Beispielfragen</h3>
+{{ ui.example_list(examples) }}
+{% endif %}
+{% endif %}
+
+{% if answer.contacts %}
+<section id="contacts" class="box curated" aria-labelledby="contacts-title">
+  <h3 id="contacts-title">Wer hilft weiter?</h3>
+  <ul class="plain">
+    {% for contact in answer.contacts %}
+    <li>
+      <p><a href="{{ contact.url }}">{{ contact.role }}</a>, {{ contact.unit }}</p>
+      <p class="muted">Nicht aus der Ordnung, gepflegt am {{ contact.checked_at | date }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<p>Hinweis: Keine verbindliche Auskunft. Maßgeblich ist der Originaltext.</p>
+{% include "retrieval.html" %}
+<div id="section" aria-live="off"></div>

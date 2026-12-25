@@ -1,0 +1,31 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block title %}Nur suchen – {% endblock %}
+{% block main %}
+<h2>Nur suchen</h2>
+<p>Zeigt passende Stellen der Ordnung, ohne dass eine KI eine Antwort bildet.</p>
+<form method="get" action="/search">
+  <label for="query">Suchbegriff oder Frage</label>
+  {% if error %}
+  <p id="query-error" class="field-error">{{ error }}</p>
+  {% endif %}
+  <input type="search" id="query" name="q" value="{{ query }}"{% if error %} aria-invalid="true" aria-describedby="query-error" autofocus{% endif %}>
+  <label for="retriever">Verfahren</label>
+  <div class="question-row">
+    <select id="retriever" name="retriever">
+      {% for mode, name in modes.items() %}
+      <option value="{{ mode.value }}"{% if mode == retriever %} selected{% endif %}>{{ name }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="primary">Suchen</button>
+  </div>
+</form>
+{% if hits %}
+<h2 id="hits-title" tabindex="-1" autofocus>Gefundene Stellen</h2>
+{{ ui.hit_table(hits, false, false) }}
+<p>{{ ui.search_explained() }}</p>
+{% elif hits is not none %}
+<h2 id="hits-title" tabindex="-1" autofocus>Keine Stellen gefunden</h2>
+<p>Das heißt nicht, dass es keine Regel gibt. Versuche es mit anderen Wörtern.</p>
+{% endif %}
+{% endblock %}
