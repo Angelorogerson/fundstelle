@@ -116,7 +116,7 @@ def test_only_old_closed_reports_are_deleted(engine: Engine, reports: SqlReportR
     with engine.begin() as connection:
         connection.execute(text("UPDATE answer_reports SET created_at = now() - interval '1 year'"))
     result = CliRunner().invoke(app, ["log", "prune", "--days", "30"])
-    assert result.output == "0 Einträge gelöscht\n1 erledigte Meldungen gelöscht\n"
+    assert result.output == "Gelöscht: 0 Einträge des Protokolls, 1 erledigte Meldungen\n"
     left = [report.id for report in reports.list_reports(include_closed=True)]
     assert left == [recent.id, still_open.id]
 

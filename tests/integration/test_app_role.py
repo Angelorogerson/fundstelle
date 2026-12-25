@@ -19,13 +19,12 @@ from typer.testing import CliRunner
 
 from fundstelle import bootstrap
 from fundstelle.adapters.db.models import Base
-from fundstelle.adapters.db.query_log import SqlQueryLog
-from fundstelle.adapters.db.rate_counter import prune_rate_counters
 from fundstelle.adapters.db.repository import SqlDocumentRepository
 from fundstelle.adapters.db.usage import SqlUsageCounter
 from fundstelle.adapters.db.vector import SqlEmbeddingRepository
 from fundstelle.adapters.embedding.fake import FakeEmbedder
 from fundstelle.cli import app
+from fundstelle.config import load_settings
 from fundstelle.services.index import IndexService
 from tests.corpus import ROOT
 from tests.integration.test_ingest import REQUEST, service
@@ -42,7 +41,7 @@ RIGHTS = {
     "section_embeddings": {"SELECT"},
     "query_log": {"SELECT", "INSERT", "DELETE"},
     "llm_usage": {"SELECT", "INSERT", "UPDATE"},
-    "answer_reports": {"SELECT", "INSERT"},
+    "answer_reports": {"SELECT", "INSERT", "DELETE"},
     "rate_counters": {"SELECT", "INSERT", "UPDATE", "DELETE"},
 }
 
@@ -199,8 +198,12 @@ def test_application_works_as_this_role(
     usage = SqlUsageCounter(restricted)
     day = date(2027, 3, 1)
     assert [usage.try_consume(day, "openai_compat", 2) for _ in range(3)] == [True, True, False]
-    assert SqlQueryLog(restricted).prune(30) == 0
-    assert prune_rate_counters(restricted) == 0
+    # The service deletes under this role as well, without a person asking for it.
+    assert bootstrap.delete_expired(load_settings()) == {
+        "query_log": 0,
+        "answer_reports": 0,
+        "rate_counters": 0,
+    }
 
 
 def test_commands_can_be_repeated(

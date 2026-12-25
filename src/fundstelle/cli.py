@@ -23,7 +23,7 @@ from fundstelle.bootstrap import (
     build_reports,
     build_repository,
     build_search_service,
-    prune_query_log,
+    delete_expired,
     refresh_role,
     set_up_role,
 )
@@ -407,12 +407,11 @@ def prune(
 ) -> None:
     """Alte Einträge des Protokolls und alte erledigte Meldungen löschen."""
     with expected_errors():
-        settings = load_settings()
-        count = prune_query_log(settings, days or settings.query_log_retention_days)
-        closed = build_reports(settings).prune(days or settings.query_log_retention_days)
-    typer.echo(f"{count} Einträge gelöscht")
-    if closed:
-        typer.echo(f"{closed} erledigte Meldungen gelöscht")
+        deleted = delete_expired(load_settings(), days)
+    typer.echo(
+        f"Gelöscht: {deleted['query_log']} Einträge des Protokolls,"
+        f" {deleted['answer_reports']} erledigte Meldungen"
+    )
 
 
 @app.command()

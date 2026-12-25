@@ -13,8 +13,8 @@ from fundstelle.adapters.content.yaml_catalog import YamlCatalog
 from fundstelle.adapters.db.app_role import refresh_app_role, set_up_app_role
 from fundstelle.adapters.db.lexical import SqlLexicalSearch, temporary_search
 from fundstelle.adapters.db.query_log import SqlQueryLog
-from fundstelle.adapters.db.reports import SqlReportRepository
 from fundstelle.adapters.db.rate_counter import SqlRateCounter, prune_rate_counters
+from fundstelle.adapters.db.reports import SqlReportRepository
 from fundstelle.adapters.db.repository import SqlDocumentRepository
 from fundstelle.adapters.db.usage import SqlUsageCounter
 from fundstelle.adapters.db.vector import SqlEmbeddingRepository, SqlVectorSearch
@@ -217,7 +217,11 @@ def build_app(settings: Settings | None = None) -> "FastAPI":
 
     settings = settings or load_settings()
     check_startup(settings)
-    app = create_app(build_services(settings), rate_counter=build_rate_counter(settings))
+    app = create_app(
+        build_services(settings),
+        rate_counter=build_rate_counter(settings),
+        housekeeping=lambda: delete_expired(settings),
+    )
     install(app)
     return app
 
@@ -247,13 +251,18 @@ def _blocked_paths(value: str) -> tuple[str, ...]:
     return paths
 
 
-def prune_query_log(settings: Settings, days: int) -> int:
-    """Delete entries of the query log older than `days`; return their number.
+def delete_expired(settings: Settings, days: int | None = None) -> dict[str, int]:
+    """Delete what has reached its retention period (NFA-10).
 
-    Finished windows of the rate limit go as well, whatever their age.
+    Return the number of deleted rows for each table. `days` replaces the configured period
+    of the query log and of closed reports.
     """
-    prune_rate_counters(_engine(settings))
-    return SqlQueryLog(_engine(settings)).prune(days)
+    days = days or settings.query_log_retention_days
+    return {
+        "query_log": SqlQueryLog(_engine(settings)).prune(days),
+        "answer_reports": build_reports(settings).prune(days),
+        "rate_counters": prune_rate_counters(_engine(settings)),
+    }
 
 
 def _live_model(settings: Settings, mode: LlmMode) -> LanguageModel:

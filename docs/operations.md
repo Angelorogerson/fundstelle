@@ -250,9 +250,9 @@ Fällt ein Tarif weg:
 - Pull Requests von Dependabot prüfen und mergen.
 - Tarifseiten ansehen und das Prüfdatum in diesem Dokument ändern.
 
-Das Protokoll wird bei jedem Start auf 30 Tage gekürzt. Von Hand: `uv run --env-file .env.production fundstelle log prune`.
+Der Dienst löscht bei jedem Start und danach täglich: Einträge des Protokolls nach 30 Tagen, erledigte Meldungen 30 Tage nach dem Abschluss. Offene Meldungen bleiben, bis `fundstelle reports close NUMMER` sie abschließt. Im Log steht danach `housekeeping_done` mit der Zahl der gelöschten Zeilen, bei einem Fehler `housekeeping_failed`. Von Hand: `uv run --env-file .env.production fundstelle log prune`.
 
-Die Zähler für das Limit je Minute braucht der Dienst nur wenige Minuten. Die erste Frage oder Suche einer neuen Minute löscht die alten. Schläft der Dienst, erledigt das spätestens die tägliche Frage von `monitor.yml`. Ist `monitor` abgeschaltet und fragt niemand, bleiben die letzten Zähler liegen; dann `log prune` ausführen, der Befehl löscht sie mit.
+Die Zähler für das Limit je Minute braucht der Dienst nur wenige Minuten. Die erste Frage oder Suche einer neuen Minute löscht die alten. Schläft der Dienst, erledigt das der nächste Start. `monitor.yml` weckt ihn viermal am Tag. Ist `monitor` abgeschaltet und ruft niemand die Seite auf, bleiben die letzten Zähler liegen; dann `log prune` ausführen, der Befehl löscht sie mit.
 
 Fällt die Datenbank aus oder nimmt sie keine Schreibvorgänge an, zählt der Dienst bis zur nächsten Minute im Arbeitsspeicher weiter. Das Limit gilt also trotzdem. Im Log steht dann `rate_counter_failed`.
 

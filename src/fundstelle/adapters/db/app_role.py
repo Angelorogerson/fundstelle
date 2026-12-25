@@ -23,7 +23,7 @@ TABLE_RIGHTS = {
     "section_embeddings": "SELECT",
     "query_log": "SELECT, INSERT, DELETE",
     "llm_usage": "SELECT, INSERT, UPDATE",
-    "answer_reports": "SELECT, INSERT",
+    "answer_reports": "SELECT, INSERT, DELETE",
     "rate_counters": "SELECT, INSERT, UPDATE, DELETE",
 }
 _SEQUENCE_RIGHTS = {"query_log_id_seq": "USAGE", "answer_reports_id_seq": "USAGE"}

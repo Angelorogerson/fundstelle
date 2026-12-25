@@ -58,7 +58,7 @@ def test_prune_deletes_old_entries_only(engine: Engine) -> None:
         log.record(QueryLogEntry(**vars(ENTRY) | {"request_id": request_id}))
         age(engine, request_id, days)
     result = CliRunner().invoke(app, ["log", "prune", "--days", "30"])
-    assert result.output == "1 Einträge gelöscht\n"
+    assert result.output == "Gelöscht: 1 Einträge des Protokolls, 0 erledigte Meldungen\n"
     assert log.prune(6) == 1
     assert log.prune(6) == 0
     with engine.connect() as connection:

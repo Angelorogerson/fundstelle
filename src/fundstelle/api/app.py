@@ -14,8 +14,10 @@ Contract with `web.routes.install`, which adds the pages afterwards:
   for machines and always answer with JSON. A German `detail` of an `HTTPException` is kept.
 """
 
+import asyncio
 import secrets
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import FastAPI
@@ -32,6 +34,7 @@ from fundstelle.api import (
     routes_search,
 )
 from fundstelle.api.body_limit import BodyLimit
+from fundstelle.api.housekeeping import Housekeeping, repeat_daily
 from fundstelle.api.rate_limit import MemoryRateCounter, RateCounter, RateLimit
 from fundstelle.api.request_context import RequestContext
 from fundstelle.api.security_headers import SecurityHeaders
@@ -48,16 +51,27 @@ def create_app(
     *,
     rate_counter: RateCounter | None = None,
     now: Callable[[], datetime] = _utc_now,
+    housekeeping: Housekeeping | None = None,
 ) -> FastAPI:
     """Build the API (08). Routes reach their services through `app.state.services`.
 
     `rate_counter` replaces the counter in memory, `now` the clock of the rate limit.
+    `housekeeping` runs at the start and once a day.
     """
     settings = services.settings
     public = settings.env in {Environment.STAGING, Environment.PRODUCTION}
     # Without a configured secret (local only) a random one still protects the addresses.
     secret = settings.rate_limit_secret.get_secret_value().encode() or secrets.token_bytes(32)
     logs.configure(settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # In the background: the first question must not wait for a sleeping database.
+        task = asyncio.create_task(repeat_daily(housekeeping)) if housekeeping else None
+        yield
+        if task:
+            task.cancel()
+
     app = FastAPI(
         title="Fundstelle",
         version=__version__,
@@ -65,6 +79,7 @@ def create_app(
         # Swagger UI needs inline scripts and styles, which the CSP forbids (12, section 4).
         docs_url=None,
         redoc_url=None,
+        lifespan=lifespan,
         middleware=[  # the first one is the outermost
             Middleware(RequestContext),
             Middleware(SecurityHeaders, public=public),
