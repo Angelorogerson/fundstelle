@@ -347,9 +347,9 @@ Repository, Berichte und Messungen bleiben. Lokal läuft Fundstelle ohne diese D
 
 **Belastung**
 
-Gemessen am 25.12.2026 mit `load.yml`, Commit `833ebd1`, [Lauf 51805881300](https://github.com/Angelorogerson/fundstelle/actions/runs/51805881300). Der Lauf endet rot, weil er den offenen Fehler unten findet.
+Gemessen am 25.12.2026 mit `load.yml`, Commit `833ebd1`, [Lauf 51805881300](https://github.com/Angelorogerson/fundstelle/actions/runs/51805881300).
 
-Offener Fehler, vor der ersten Auslieferung beheben: Stellen kurz nach dem Start zwei oder mehr Personen gleichzeitig ihre erste Frage, lädt jede Anfrage das Embedding-Modell noch einmal. Der Speicher läuft voll und der Container wird beendet. Das geschah bei 2, 5 und 10 Personen, mit 0,1 und mit 1 CPU. Nach der ersten beantworteten Frage besteht die Gefahr nicht mehr. Abhilfe: das Modell hinter einer Sperre nur einmal laden.
+Dieser Lauf fand einen Fehler, der behoben ist: Stellten kurz nach dem Start zwei oder mehr Personen gleichzeitig ihre erste Frage, lud jede Anfrage das Embedding-Modell noch einmal, und der Container wurde wegen Speichermangels beendet. Seitdem lädt es hinter einer Sperre nur einmal. [Lauf 51810979596](https://github.com/Angelorogerson/fundstelle/actions/runs/51810979596) bestätigt das: 2, 5 und 10 Personen direkt nach dem Start, kein Abbruch, mit 0,1 und mit 1 CPU. Die Zeiten unten stammen aus dem ersten Lauf.
 
 Bedingungen:
 

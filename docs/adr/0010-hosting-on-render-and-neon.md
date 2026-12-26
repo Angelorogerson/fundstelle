@@ -23,9 +23,9 @@ Ursprünglich sollten Aufzeichnungen die einzige Quelle für Antworten sein. Jet
 | Was | Ergebnis | Grenze |
 |---|---|---|
 | Speicherspitze der Suche ohne Webserver (24.12.2026) | 370 MB | 450 MB |
-| Speicherspitze des ganzen Dienstes nach 20 Fragen | noch nicht gemessen | 450 MB |
-| Größe des Images | noch nicht gemessen | keine |
-| Dauer des Kaltstarts | noch nicht gemessen | etwa 60 s |
+| Speicherspitze des ganzen Dienstes, bis 60 Personen (25.12.2026) | 309 MB | 450 MB |
+| Größe des Images (25.12.2026) | 217 MB | keine |
+| Kaltstart bis zur ersten Antwort bei 0,1 CPU, ohne Aufwecken durch Render und Neon (25.12.2026) | 25 s | etwa 60 s |
 
 Render Free stellt 512 MB bereit. Die eigene Grenze liegt mit 450 MB darunter.
 
