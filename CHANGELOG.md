@@ -33,5 +33,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: [Sem
 - Error reports to Sentry without the text of an exception; commands `test-alarm` and `stats weekly`
 - Sections of a chosen life situation lead the context, also for an example that was typed
 - Security tests, contract tests and browser tests; `docs/security.md`
+- Simultaneous first questions after a start load the embedding model once; before, the container ran out of memory
+- Load and outage tests with the limits of the free hosting
 - The number of a source stays beside its link on small screens
 - CI: lint, unit tests, integration tests, secret scan

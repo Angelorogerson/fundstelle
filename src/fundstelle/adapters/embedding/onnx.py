@@ -8,6 +8,7 @@ import hashlib
 from dataclasses import dataclass
 from enum import Enum, auto
 from functools import cached_property
+from threading import Lock
 from typing import Any
 
 import numpy as np
@@ -88,6 +89,7 @@ class OnnxEmbedder:
             )
         self.model_name = model_name
         self._model = MODELS[model_name]
+        self._loading = Lock()
 
     @cached_property
     def _vocabulary(self) -> Any:
@@ -118,20 +120,24 @@ class OnnxEmbedder:
         return self._embed(self._model.passage_prefix + text)
 
     def _embed(self, text: str) -> list[float]:
-        pieces = self._vocabulary.encode(text.strip())[: _MAX_TOKENS - 2]
+        # Two first questions at the same time would load the model twice, and the hosting has
+        # memory for one only.
+        with self._loading:
+            vocabulary, session = self._vocabulary, self._session
+        pieces = vocabulary.encode(text.strip())[: _MAX_TOKENS - 2]
         ids = [_START, *(piece + 1 if piece else _UNKNOWN for piece in pieces), _END]
         values = {
             "input_ids": ids,
             "attention_mask": [1] * len(ids),
             "token_type_ids": [0] * len(ids),
         }
-        inputs = {item.name for item in self._session.get_inputs()}
+        inputs = {item.name for item in session.get_inputs()}
         feed = {
             name: np.array([value], dtype=np.int64)
             for name, value in values.items()
             if name in inputs
         }
-        tokens = np.asarray(self._session.run(None, feed)[0][0], dtype=np.float64)
+        tokens = np.asarray(session.run(None, feed)[0][0], dtype=np.float64)
         vector = tokens.mean(axis=0) if self._model.pooling is Pooling.MEAN else tokens[0]
         return [float(value) for value in vector / np.linalg.norm(vector)]
 
