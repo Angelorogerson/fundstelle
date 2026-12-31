@@ -3,7 +3,7 @@
 
 FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
-FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS build
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS build
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
@@ -21,7 +21,7 @@ ENV HF_HOME=/models HF_HUB_DISABLE_TELEMETRY=1
 COPY tools/fetch_model.py ./tools/
 RUN .venv/bin/python tools/fetch_model.py && chmod -R a+rX /models/hub
 
-FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS runtime
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS runtime
 LABEL org.opencontainers.image.source="https://github.com/Angelorogerson/fundstelle" \
       org.opencontainers.image.licenses="MIT"
 RUN pip uninstall --yes pip && useradd --uid 10001 --create-home fundstelle
